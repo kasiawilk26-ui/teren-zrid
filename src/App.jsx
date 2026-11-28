@@ -576,7 +576,9 @@ export default function App() {
                   {selParcel.nr && selParcel.nr !== selParcel.id ? ` nr ${selParcel.nr}` : ''}
                   {selParcel.jr ? ` · JR ${selParcel.jr.replace(/^.*_(G\d+)$/, '$1')}` : ''}
                   {selParcel.przed ? ` · przed podziałem: ${selParcel.przed}` : ''}
-                  {` · ${selParcel.area.toLocaleString('pl-PL')} m²`}
+                  {' · '}
+                  <b>{(selParcel.area / 10000).toLocaleString('pl-PL', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ha</b>
+                  {` (${selParcel.area.toLocaleString('pl-PL', { maximumFractionDigits: 0 })} m²)`}
                 </div>
                 {selParcel.conflict && <div className="small error">Kilka numerów w jednym obszarze: {selParcel.conflict.join(', ')}</div>}
               </div>
