@@ -664,3 +664,57 @@ small.info {
 .swatch-btn.on {
   box-shadow: 0 0 0 3px #1c2630;
 }
+.parcel-card {
+  flex-direction: column;
+  align-items: stretch;
+  max-height: 45%;
+}
+.parcel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.parcel-recs {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.parcel-recs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.parcel-recs li:active,
+.parcel-recs li:hover {
+  background: #f1f4f7;
+}
+.parcel-recs .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+}
+.parcel-recs .dot.sq {
+  border-radius: 2px;
+  background: #2e7d32;
+}
+.parcel-recs .no {
+  font-family: 'Roboto Mono', Consolas, monospace;
+}
+.parcel-recs .desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}

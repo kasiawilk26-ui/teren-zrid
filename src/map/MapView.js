@@ -11,7 +11,7 @@ import VectorImageLayer from 'ol/layer/VectorImage.js';
 import VectorSource from 'ol/source/Vector.js';
 import OSM from 'ol/source/OSM.js';
 import ImageWMS from 'ol/source/ImageWMS.js';
-import { MultiLineString, MultiPoint, Point, Polygon, Circle as CircleGeom } from 'ol/geom.js';
+import { MultiLineString, MultiPoint, Point, Polygon, LineString, Circle as CircleGeom } from 'ol/geom.js';
 import { parcelAt } from '../lib/parcels.js';
 import { photoColor, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 import { Style, Stroke, Fill, Text, Circle as CircleStyle, RegularShape } from 'ol/style.js';
@@ -65,6 +65,9 @@ export class MapView {
     this.gpsLayer = new VectorLayer({ source: this.gpsSource, zIndex: 60 });
     this.markSource = new VectorSource();
     this.markLayer = new VectorLayer({ source: this.markSource, zIndex: 55 });
+    // strzałka kierunku zdjęcia podczas wskazywania (podgląd w formularzu)
+    this.arrowSource = new VectorSource();
+    this.arrowLayer = new VectorLayer({ source: this.arrowSource, zIndex: 56 });
 
     // Działki jako poligony: wypełnienie wg rodzaju zajęcia + podświetlenie wybranej.
     this.parcels = [];
@@ -83,7 +86,7 @@ export class MapView {
 
     this.map = new Map({
       target,
-      layers: [this.osm, this.orto, this.parcelLayer, this.selLayer, this.recordLayer, this.markLayer, this.gpsLayer],
+      layers: [this.osm, this.orto, this.parcelLayer, this.selLayer, this.recordLayer, this.markLayer, this.arrowLayer, this.gpsLayer],
       controls: defaultControls({ zoom: false, rotate: false, attributionOptions: { collapsible: true } }).extend([
         new ScaleLine({ units: 'metric' }),
       ]),
@@ -387,6 +390,56 @@ export class MapView {
       new Style({ image: new CircleStyle({ radius: 8, fill: new Fill({ color: '#2196f3' }), stroke: new Stroke({ color: '#fff', width: 3 }) }) }),
     );
     this.gpsSource.addFeatures([acc, dot]);
+  }
+
+  /**
+   * Podgląd kierunku zdjęcia: strzałka z punktu [e, n] w kierunku azymutu (°).
+   * Długość w metrach (np. do wskazanego punktu na działce); null = usuń.
+   */
+  setDirectionArrow(from, headingDeg, length = 15, color = '#d81b60') {
+    this.arrowSource.clear();
+    const f = this.arrowFeature(from, headingDeg, length, color);
+    if (f) this.arrowSource.addFeature(f);
+  }
+
+  arrowFeature(from, headingDeg, length = 15, color = '#d81b60') {
+    if (!from || !Number.isFinite(headingDeg)) return null;
+    const a = (headingDeg * Math.PI) / 180;
+    const len = Math.max(3, length);
+    const to = [from[0] + Math.sin(a) * len, from[1] + Math.cos(a) * len];
+    const f = new Feature(new LineString([from, to]));
+    f.setStyle([
+      new Style({ stroke: new Stroke({ color: '#fff', width: 7 }) }),
+      new Style({ stroke: new Stroke({ color, width: 4, lineDash: [10, 6] }) }),
+      new Style({
+        geometry: new Point(to),
+        image: new RegularShape({
+          points: 3,
+          radius: 13,
+          rotation: a,
+          rotateWithView: true,
+          fill: new Fill({ color }),
+          stroke: new Stroke({ color: '#fff', width: 2 }),
+        }),
+        text: new Text({
+          text: `${Math.round(headingDeg)}°`,
+          offsetY: -24,
+          font: 'bold 14px Roboto, Arial, sans-serif',
+          fill: new Fill({ color }),
+          stroke: new Stroke({ color: '#fff', width: 4 }),
+        }),
+      }),
+    ]);
+    return f;
+  }
+
+  /** Strzałki kierunków kilku zdjęć naraz (zaznaczona działka). list: [{e, n, heading, color}] */
+  showPhotoArrows(list) {
+    this.arrowSource.clear();
+    for (const r of list || []) {
+      const f = this.arrowFeature([r.e, r.n], r.heading, 12, r.color);
+      if (f) this.arrowSource.addFeature(f);
+    }
   }
 
   /** Znacznik wyniku wyszukiwania albo punktu w formularzu. */

@@ -7,7 +7,7 @@ import { parcelLocation } from '../lib/geo.js';
 import { parcelAt } from '../lib/parcels.js';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
-export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {} }) {
+export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : preset?.source || 'tablet');
@@ -61,6 +61,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   // Kierunek z dotknięcia: azymut od miejsca zdjęcia do wskazanego punktu na działce.
   const headingFromTap = useRef(false);
   const hasPoint = !!(pos && Number.isFinite(pos.e));
+  const arrowLen = useRef(15);
   const aimAt = (c) => {
     if (!hasPoint) return;
     const dE = c[0] - pos.e;
@@ -68,6 +69,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     if (Math.hypot(dE, dN) < 0.3) return;
     const az = ((Math.atan2(dE, dN) * 180) / Math.PI + 360) % 360;
     setHeading(String(Math.round(az)));
+    arrowLen.current = Math.hypot(dE, dN); // strzałka do wskazanego punktu
     headingFromTap.current = true;
   };
   const pickTarget = () =>
@@ -79,6 +81,21 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
       }
       aimAt(c);
     });
+  // Strzałka kierunku na mapie – na żywo przy każdej zmianie punktu lub kierunku.
+  useEffect(() => {
+    const h = heading.trim() === '' ? NaN : parseFloat(heading.replace(',', '.'));
+    if (!hasPoint || !Number.isFinite(h)) {
+      setDirectionArrow(null);
+      return;
+    }
+    if (!headingFromTap.current) arrowLen.current = 15;
+    const c = PHOTO_COLORS.find((x) => x.key === color) || DEFAULT_PHOTO_COLOR;
+    setDirectionArrow([pos.e, pos.n], h, arrowLen.current, c.hex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, heading, color, hasPoint]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => setDirectionArrow(null), []);
+
   // Dotknięcie działki na mapie przy otwartym formularzu ustawia też kierunek,
   // jeśli kierunek nie był wpisany ręcznie ani wzięty z kompasu.
   useEffect(() => {

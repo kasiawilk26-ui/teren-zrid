@@ -22,6 +22,11 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
+- **Karta działki ze zdjęciami i notatkami**: po dotknięciu działki karta na dole pokazuje listę jej zdjęć
+  (kolor, Z00x, numer z aparatu, kierunek, opis) i notatek. Dotknięcie pozycji otwiera ją do podglądu lub poprawki.
+  Na mapie pojawiają się wtedy strzałki kierunków zdjęć tej działki.
+- **Strzałka kierunku podczas wskazywania**: w formularzu zdjęcia mapa pokazuje na żywo przerywaną strzałkę z miejsca,
+  w którym stoisz, z kątem w stopniach. Działa przy 🎯, kompasie i kierunku wpisanym ręcznie.
 - **Obrót mapy i północ**: mapę obracasz dwoma palcami. Przycisk **N** (strzałka wskazuje północ) ustawia ją z powrotem północą do góry.
   Napisy z DXF i strzałki kierunku zdjęć obracają się razem z mapą.
 - **Kolor znacznika zdjęcia**: w formularzu zdjęcia jest paleta 8 kolorów. Kolor widać na mapie, w Excelu (kolumna *Kolor*)

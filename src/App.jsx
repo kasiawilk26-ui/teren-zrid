@@ -5,6 +5,7 @@ import * as store from './lib/store.js';
 import { watchGps } from './lib/sensors.js';
 import { allParcelIds } from './lib/geo.js';
 import { buildParcels, parcelAt } from './lib/parcels.js';
+import { photoColor, DEFAULT_PHOTO_COLOR } from './lib/palette.js';
 import { PhotoForm } from './components/PhotoForm.jsx';
 import { NoteForm } from './components/NoteForm.jsx';
 import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
@@ -256,6 +257,35 @@ export default function App() {
     setSelParcel(null);
     mapRef.current.highlightParcel(null);
   };
+  // Zdjęcia i notatki przypisane do zaznaczonej działki (po TERYT, numerze lub numerze przed podziałem).
+  const parcelRecords = useMemo(() => {
+    if (!selParcel) return { photos: [], notes: [] };
+    const ids = new Set(
+      [selParcel.id, selParcel.teryt, selParcel.nr, selParcel.przed]
+        .flatMap((v) => String(v || '').split(', '))
+        .filter(Boolean),
+    );
+    const mine = (r) => ids.has(String(r.parcel || '').trim());
+    return { photos: labeled.photos.filter(mine), notes: labeled.notes.filter(mine) };
+  }, [selParcel, labeled]);
+  // Strzałki kierunków zdjęć zaznaczonej działki (gdy nie jest otwarty formularz).
+  useEffect(() => {
+    if (editing || !mapRef.current) return;
+    mapRef.current.showPhotoArrows(
+      selParcel
+        ? parcelRecords.photos
+            .filter((r) => Number.isFinite(r.e) && Number.isFinite(r.heading))
+            .map((r) => ({ e: r.e, n: r.n, heading: r.heading, color: (photoColor(r.color) || DEFAULT_PHOTO_COLOR).hex }))
+        : [],
+    );
+  }, [selParcel, parcelRecords, editing]);
+  const openRecord = (type, r) => {
+    const rec = (type === 'photo' ? photos : notes).find((x) => x.id === r.id);
+    if (!rec) return;
+    setPanel(null);
+    setEditing({ type, rec });
+  };
+
   const startForParcel = (type, p) => {
     setTappedParcel(null);
     setPanel(null);
@@ -385,6 +415,7 @@ export default function App() {
     parcelIds,
     requestPick,
     setDraftMark: (c) => mapRef.current?.setMark(c, 'draft'),
+    setDirectionArrow: (...a) => mapRef.current?.setDirectionArrow(...a),
     mapCenter: () => mapRef.current?.center(),
     onCancel: closeForm,
     say,
@@ -467,26 +498,51 @@ export default function App() {
 
         {selParcel && !editing && !picking && (
           <div className="parcel-card">
-            <div className="parcel-info">
-              <b>{selParcel.id}</b>
-              <div className="small">
-                {selParcel.occ === 'pas' ? <span className="tag red">pas drogowy</span> : selParcel.occ === 'czasowe' ? <span className="tag orange">czasowe zajęcie</span> : null}
-                {selParcel.nr && selParcel.nr !== selParcel.id ? ` nr ${selParcel.nr}` : ''}
-                {selParcel.jr ? ` · JR ${selParcel.jr.replace(/^.*_(G\d+)$/, '$1')}` : ''}
-                {selParcel.przed ? ` · przed podziałem: ${selParcel.przed}` : ''}
-                {` · ${selParcel.area.toLocaleString('pl-PL')} m²`}
+            <div className="parcel-head">
+              <div className="parcel-info">
+                <b>{selParcel.id}</b>
+                <div className="small">
+                  {selParcel.occ === 'pas' ? <span className="tag red">pas drogowy</span> : selParcel.occ === 'czasowe' ? <span className="tag orange">czasowe zajęcie</span> : null}
+                  {selParcel.nr && selParcel.nr !== selParcel.id ? ` nr ${selParcel.nr}` : ''}
+                  {selParcel.jr ? ` · JR ${selParcel.jr.replace(/^.*_(G\d+)$/, '$1')}` : ''}
+                  {selParcel.przed ? ` · przed podziałem: ${selParcel.przed}` : ''}
+                  {` · ${selParcel.area.toLocaleString('pl-PL')} m²`}
+                </div>
+                {selParcel.conflict && <div className="small error">Kilka numerów w jednym obszarze: {selParcel.conflict.join(', ')}</div>}
               </div>
-              {selParcel.conflict && <div className="small error">Kilka numerów w jednym obszarze: {selParcel.conflict.join(', ')}</div>}
+              <button className="primary" onClick={() => startForParcel('photo', selParcel)}>
+                📷 Zdjęcie
+              </button>
+              <button className="primary green" onClick={() => startForParcel('note', selParcel)}>
+                📝 Notatka
+              </button>
+              <button className="icon" onClick={closeParcel} aria-label="Zamknij">
+                ✕
+              </button>
             </div>
-            <button className="primary" onClick={() => startForParcel('photo', selParcel)}>
-              📷 Zdjęcie
-            </button>
-            <button className="primary green" onClick={() => startForParcel('note', selParcel)}>
-              📝 Notatka
-            </button>
-            <button className="icon" onClick={closeParcel} aria-label="Zamknij">
-              ✕
-            </button>
+            {parcelRecords.photos.length + parcelRecords.notes.length > 0 ? (
+              <ul className="parcel-recs">
+                {parcelRecords.photos.map((r) => (
+                  <li key={r.id} onClick={() => openRecord('photo', r)}>
+                    <span className="dot" style={{ background: (photoColor(r.color) || DEFAULT_PHOTO_COLOR).hex }} />
+                    <b>{r.label}</b>
+                    <span className="no">{r.externalName || r.fileName || 'zdjęcie z tabletu'}</span>
+                    <span className="muted">{Number.isFinite(r.heading) ? `${Math.round(r.heading)}°` : ''}</span>
+                    <span className="desc">{r.description}</span>
+                  </li>
+                ))}
+                {parcelRecords.notes.map((r) => (
+                  <li key={r.id} onClick={() => openRecord('note', r)}>
+                    <span className="dot sq" />
+                    <b>{r.label}</b>
+                    <span className="tag">{r.kind}</span>
+                    <span className="desc">{r.description}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="small muted">Brak zdjęć i notatek dla tej działki.</div>
+            )}
           </div>
         )}
 
