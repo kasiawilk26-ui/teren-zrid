@@ -54,7 +54,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 GPS, kompas i instalacja aplikacji działają tylko pod adresem **https** (albo `localhost`).
 Najpierw trzeba więc opublikować aplikację (patrz niżej, „Publikacja”).
 
-1. Na tablecie otwórz **Chrome** i wejdź na adres aplikacji (np. `https://<konto>.github.io/teren-zrid/`).
+1. Na tablecie otwórz **Chrome** i wejdź na adres aplikacji (**https://kasiawilk26-ui.github.io/teren-zrid/**).
 2. Menu **⋮**, potem **Dodaj do ekranu głównego**, potem **Zainstaluj**. Na pulpicie pojawi się ikona „Teren”.
 3. Uruchom aplikację z ikony. Przy pierwszym użyciu:
    - pozwól na **lokalizację** (przycisk ◎). W ustawieniach Androida włącz *Lokalizacja → Dokładna*.
@@ -87,12 +87,15 @@ Budowanie wersji do publikacji: `npm run build` (wynik w `dist/`, ścieżki wzgl
 
 ## Publikacja (https)
 
-Do instalacji PWA i GPS na tablecie potrzebny jest adres https. Opcje:
+Aplikacja jest opublikowana na **GitHub Pages**: **https://kasiawilk26-ui.github.io/teren-zrid/**
+(repozytorium publiczne `kasiawilk26-ui/teren-zrid`: kod na gałęzi `main`, zbudowana strona na gałęzi `gh-pages`).
 
-| Opcja | Plusy | Minusy |
-|---|---|---|
-| **GitHub Pages** (repo publiczne) | darmowe, proste, aktualizacja przez `git push` | kod aplikacji jest publiczny (bez danych, dane zostają na tablecie) |
-| **Cloudflare Pages / Netlify** (wgranie folderu `dist/`) | darmowe, można dodać ochronę hasłem (Cloudflare Access) | trzeba założyć konto |
-| **Serwer w sieci lokalnej** + certyfikat | nic nie wychodzi do internetu | trzeba mieć certyfikat zaufany przez tablet, a to jest kłopotliwe |
+Aktualizacja po zmianach w kodzie (testy, budowa i wysłanie na `gh-pages`):
 
-Aplikacja nie wysyła żadnych danych. Kod na serwerze to tylko „pusty program”. Rysunek, zdjęcia i notatki są tylko na tablecie.
+```powershell
+git push; powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
+```
+
+Tablet pobierze nową wersję przy następnym uruchomieniu z siecią. Pojawi się wtedy pasek „Jest nowa wersja aplikacji”, a po naciśnięciu „Odśwież” zacznie działać nowa wersja.
+
+Aplikacja nie wysyła żadnych danych. Na GitHub jest tylko kod programu, a rysunek, zdjęcia i notatki zostają na tablecie.
