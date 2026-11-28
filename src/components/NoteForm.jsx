@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput } from './common.jsx';
 import { parcelLocation } from '../lib/geo.js';
 import { newId } from '../lib/store.js';
+import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
 
 export const NOTE_KINDS = ['ogrodzenie', 'drzewa', 'budynek', 'uprawy', 'inne'];
 
@@ -77,6 +78,7 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
       <div className="field">
         <label>Opis</label>
         <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="np. ogrodzenie z siatki na podmurówce, ok. 25 m" />
+        <QuickPhrases current={description} onPick={(p) => setDescription((d) => appendPhrase(d, p))} />
       </div>
       <div className="field">
         <label>Data</label>

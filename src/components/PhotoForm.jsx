@@ -5,6 +5,7 @@ import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 import { parcelAt } from '../lib/parcels.js';
+import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
@@ -367,6 +368,13 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
             setDescription(e.target.value);
           }}
           placeholder="opis działki / co widać na zdjęciu"
+        />
+        <QuickPhrases
+          current={description}
+          onPick={(p) => {
+            descAuto.current = false;
+            setDescription((d) => appendPhrase(d, p));
+          }}
         />
       </div>
       <div className="field">

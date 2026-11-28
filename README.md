@@ -22,6 +22,9 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
+- **Gotowe opisy** pod polem *Opis* (zdjęcia i notatki): dotknięcie dokleja frazę, np. „Ogrodzenie z siatki, brama wjazdowa”.
+  Przycisk **✎ lista** pozwala dodać własną frazę (także obecny opis) albo usunąć zbędne. *Domyślne* przywraca listę początkową.
+  Lista jest zapamiętana na tablecie. To wygodniejsze niż dyktowanie, które w terenie myli słowa.
 - **Karta działki ze zdjęciami i notatkami**: po dotknięciu działki karta na dole pokazuje listę jej zdjęć
   (kolor, Z00x, numer z aparatu, kierunek, opis) i notatek. Dotknięcie pozycji otwiera ją do podglądu lub poprawki.
   Na mapie pojawiają się wtedy strzałki kierunków zdjęć tej działki.

@@ -718,3 +718,17 @@ small.info {
   white-space: nowrap;
   color: var(--muted);
 }
+.quick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.quick .chip.del {
+  border-color: #f0b5b5;
+  color: var(--red);
+}
+.quick .chip.ghost {
+  border-style: dashed;
+  color: var(--muted);
+}
