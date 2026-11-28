@@ -218,6 +218,15 @@ export default function App() {
     mapRef.current.setMark(null);
     say('Zapisano zdjęcie.');
   };
+  const savePhotos = async (recs) => {
+    const saved = [];
+    for (const r of recs) saved.push(await store.savePhoto(r, null));
+    const ids = new Set(saved.map((s) => s.id));
+    setPhotos((ps) => [...ps.filter((p) => !ids.has(p.id)), ...saved]);
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say(`Zapisano numery zdjęć: ${saved.length}.`);
+  };
   const removePhoto = async (id) => {
     await store.deletePhoto(id);
     setPhotos((ps) => ps.filter((p) => p.id !== id));
@@ -300,7 +309,7 @@ export default function App() {
         <button className={panel === 'list' ? 'on' : ''} onClick={() => openPanel('list')}>
           📋 Zebrane <span className="badge">{photos.length + notes.length}</span>
         </button>
-        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>🔢 Numery z aparatu</button>
+        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>🔢 Z aparatu</button>
         <button className={panel === 'export' ? 'on' : ''} onClick={() => openPanel('export')}>📦 Eksport</button>
       </header>
 
@@ -351,7 +360,7 @@ export default function App() {
 
         <aside className="side" style={{ display: sidebarOpen ? undefined : 'none' }}>
           {editing?.type === 'photo' && (
-            <PhotoForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={savePhoto} onDelete={removePhoto} {...formProps} />
+            <PhotoForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={savePhoto} onSaveMany={savePhotos} onDelete={removePhoto} {...formProps} />
           )}
           {editing?.type === 'note' && (
             <NoteForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={saveNote} onDelete={removeNote} {...formProps} />

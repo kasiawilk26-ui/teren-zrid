@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput } from './common.jsx';
 import { watchCompass } from '../lib/sensors.js';
-import { getPhotoBlob, newId } from '../lib/store.js';
+import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
+import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
+import { parcelLocation } from '../lib/geo.js';
 
-export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say }) {
+export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say }) {
   const isNew = !rec;
+  const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : 'tablet');
   const [blob, setBlob] = useState(null);
   const [preview, setPreview] = useState('');
@@ -32,6 +35,17 @@ export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ostatnio wpisany numer zdjęcia z aparatu – podpowiedź następnego (+1).
+  useEffect(() => {
+    getSetting('lastCameraNo', '').then(setLastNo);
+  }, []);
+  useEffect(() => {
+    if (isNew && source === 'aparat' && !externalName && lastNo) setExternalName(nextPhotoNumber(lastNo));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, lastNo]);
+
+  const numbers = source === 'aparat' ? expandPhotoNumbers(externalName) : { list: [], error: '' };
 
   // Kompas – odczyt na żywo, odświeżany kilka razy na sekundę.
   useEffect(() => {
@@ -74,26 +88,66 @@ export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, 
   };
 
   const save = async () => {
-    if (!pos || !Number.isFinite(pos.e)) return say('Ustal położenie: z GPS albo wskaż na mapie.');
+    let p = pos && Number.isFinite(pos.e) ? pos : null;
+    // Numery z osobnego aparatu można przypiąć samą działką – punkt w miejscu numeru działki.
+    if (!p && source === 'aparat' && parcel.trim()) {
+      const loc = parcelLocation(drawing, parcel.trim());
+      if (loc) p = { e: loc[0], n: loc[1], src: 'dzialka' };
+    }
+    if (!p)
+      return say(
+        source === 'aparat'
+          ? 'Ustal położenie (GPS / mapa) albo wybierz działkę, która jest na rysunku.'
+          : 'Ustal położenie: z GPS albo wskaż na mapie.',
+      );
     if (source === 'tablet' && !blob && !rec?.hasImage) return say('Zrób zdjęcie albo wybierz „Osobny aparat” i wpisz numer zdjęcia.');
+    if (numbers.error) return say(numbers.error);
+    if (!isNew && numbers.list.length > 1) return say('Przy poprawianiu wpisu podaj jeden numer.');
     const h = heading.trim() === '' ? null : ((parseFloat(heading.replace(',', '.')) % 360) + 360) % 360;
     if (heading.trim() !== '' && !Number.isFinite(h)) return say('Kierunek: wpisz liczbę stopni 0–359.');
     setBusy(true);
     try {
+      if (numbers.list.length) {
+        const last = numbers.list[numbers.list.length - 1];
+        setSetting('lastCameraNo', last);
+      }
+      if (isNew && source === 'aparat' && numbers.list.length > 1) {
+        // Zakres / lista: osobny wpis dla każdego numeru (kolejność zachowana przez sekundy w dacie).
+        const t0 = new Date(fromLocalInput(date)).getTime();
+        const recs = numbers.list.map((no, i) => ({
+          id: newId(),
+          date: new Date(t0 + i * 1000).toISOString(),
+          parcel: parcel.trim(),
+          e: p.e,
+          n: p.n,
+          posSource: p.src,
+          accuracy: p.src === 'gps' ? p.acc : null,
+          heading: h,
+          description: description.trim(),
+          crs,
+          hasImage: false,
+          externalName: no,
+          fileName: '',
+          mime: '',
+          updated: new Date().toISOString(),
+        }));
+        await onSaveMany(recs);
+        return;
+      }
       const out = {
         ...(rec || {}), // zachowuje m.in. originalName / stationId zdjęć z aparatu
         id: rec?.id || newId(),
         date: fromLocalInput(date),
         parcel: parcel.trim(),
-        e: pos.e,
-        n: pos.n,
-        posSource: pos.src,
-        accuracy: pos.src === 'gps' ? pos.acc : null,
+        e: p.e,
+        n: p.n,
+        posSource: p.src,
+        accuracy: p.src === 'gps' ? p.acc : null,
         heading: h,
         description: description.trim(),
         crs,
         hasImage: source === 'tablet',
-        externalName: source === 'aparat' ? externalName.trim() : '',
+        externalName: source === 'aparat' ? numbers.list[0] || '' : '',
         fileName: source === 'tablet' ? blob?.name || rec?.fileName || '' : '',
         mime: source === 'tablet' ? blob?.type || rec?.mime || 'image/jpeg' : '',
         updated: new Date().toISOString(),
@@ -128,16 +182,54 @@ export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, 
         </div>
       ) : (
         <div className="field">
-          <label>Numer / nazwa zdjęcia z aparatu (opcjonalnie)</label>
-          <input value={externalName} onChange={(e) => setExternalName(e.target.value)} placeholder="np. DSC_0042 albo 42" />
-          <small className="muted">
-            To jest <b>stanowisko</b>. Zapisuje punkt, kierunek, działkę, opis i godzinę. Pliki z aparatu przypiszesz później
-            w „📥 Z aparatu”: po godzinie zdjęcia (EXIF) albo po tym numerze.
-          </small>
+          <label>{isNew ? 'Numer(y) zdjęć z aparatu' : 'Numer zdjęcia z aparatu'}</label>
+          <div className="row nowrap">
+            <input
+              className="photo-no-input"
+              value={externalName}
+              onChange={(e) => setExternalName(e.target.value)}
+              placeholder="np. DSC_0123 albo DSC_0123-0131"
+              autoCapitalize="characters"
+            />
+            <button
+              type="button"
+              title="Następny numer"
+              onClick={() => {
+                const base = numbers.list[numbers.list.length - 1] || lastNo;
+                const nx = nextPhotoNumber(base);
+                if (nx) setExternalName(nx);
+              }}
+            >
+              +1
+            </button>
+          </div>
+          {numbers.error ? (
+            <small className="error">{numbers.error}</small>
+          ) : numbers.list.length > 1 ? (
+            <small className="info">
+              Numerów: {numbers.list.length} ({numbers.list[0]} … {numbers.list[numbers.list.length - 1]}). Każdy dostanie osobny wiersz z tą samą
+              działką, punktem i opisem.
+            </small>
+          ) : (
+            <small className="muted">
+              {lastNo ? `Ostatnio: ${lastNo}. ` : ''}Jeden numer, zakres od–do (DSC_0123-0131 albo DSC_0123-31) albo kilka po przecinku. Numer można
+              też zostawić pusty i dopasować go później w „🔢 Z aparatu”.
+            </small>
+          )}
         </div>
       )}
 
-      <LocationField pos={pos} setPos={setPos} gps={gps} gpsOn={gpsOn} startGps={startGps} requestPick={requestPick} setDraftMark={setDraftMark} />
+      <LocationField
+        pos={pos}
+        setPos={setPos}
+        gps={gps}
+        gpsOn={gpsOn}
+        startGps={startGps}
+        requestPick={requestPick}
+        setDraftMark={setDraftMark}
+        optional={source === 'aparat'}
+      />
+      {source === 'aparat' && <small className="muted">Bez punktu numery trafią w miejsce numeru działki na rysunku.</small>}
 
       <div className="field">
         <label>Kierunek zdjęcia [°] (0 = północ, 90 = wschód)</label>

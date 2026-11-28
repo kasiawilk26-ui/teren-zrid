@@ -17,13 +17,19 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów
   (pierwszeństwo ma TERYT) i można ją zmienić. Na koniec opis i data.
-- **Numery zdjęć z osobnego aparatu (Wi-Fi/BT)**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
+- **Numery zdjęć z osobnego aparatu: wpis ręczny**. Wybierz 📷 Zdjęcie, potem **Osobny aparat** i wpisz numer, np. `DSC_0123`.
+  Możesz też wpisać zakres `DSC_0123-0131` (albo krócej `DSC_0123-31`) lub kilka numerów po przecinku.
+  Każdy numer dostaje osobny wiersz z tą samą działką, punktem, kierunkiem i opisem.
+  Następny numer podpowiada się sam (+1 od ostatnio wpisanego), a przycisk **+1** dodaje kolejny.
+  Punkt jest opcjonalny: bez niego numery trafiają w miejsce numeru działki na rysunku.
+  Bezpośrednie połączenie z aparatem po Wi-Fi poczeka, aż będzie znany model aparatu (wymaga aplikacji Android).
+- **Numery zdjęć z galerii tabletu**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
   Aparat połączony z tabletem przesyła zdjęcia do galerii aplikacją producenta (Camera Connect, SnapBridge itp.).
   Aplikacja terenowa odczytuje z nich nazwę pliku i godzinę (EXIF), nic nie kopiuje i nie łączy się z aparatem bezpośrednio. Przebieg pracy:
-  1. Na początku sesji wybierz **🔢 Numery z aparatu**, potem **🕒 Pokaż zegar** i zrób aparatem zdjęcie ekranu tabletu.
+  1. Na początku sesji wybierz **🔢 Z aparatu**, potem **🕒 Pokaż zegar** i zrób aparatem zdjęcie ekranu tabletu.
   2. Przy ujęciach wybierz 📷 Zdjęcie, potem **Osobny aparat**. W ten sposób zapisujesz **stanowisko**: punkt, kierunek, działkę, opis i godzinę.
      Numer zdjęcia jest opcjonalny.
-  3. Wybierz **🔢 Numery z aparatu**, potem *Odczytaj numery zdjęć z galerii* (można zaznaczyć wiele).
+  3. Wybierz **🔢 Z aparatu**, potem *Odczytaj numery zdjęć z galerii* (można zaznaczyć wiele).
      Każdy numer jest przypisany do najbliższego w czasie stanowiska. Domyślny limit to 10 minut.
      Każdy numer możesz też przypisać **od razu do działki** albo zmienić przypisanie ręcznie.
      Numery już zapisane w aplikacji są oznaczone i nie są przypisywane drugi raz.

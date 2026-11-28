@@ -547,3 +547,13 @@ hr {
 .photo-no {
   font-size: 1.05rem;
 }
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+.photo-no-input {
+  font-family: "Roboto Mono", Consolas, monospace;
+  font-size: 1.1rem;
+}
+small.info {
+  padding: 6px 10px;
+}
