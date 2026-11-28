@@ -22,6 +22,7 @@ export default function App() {
   const [colors, setColors] = useState({});
   const [base, setBase] = useState('orto');
   const [ortoState, setOrtoState] = useState('');
+  const [rotation, setRotation] = useState(0); // obrót mapy (radiany) – strzałka północy
   const lastNonOrto = useRef('osm');
   const [showRec, setShowRec] = useState({ photos: true, notes: true });
   const [photos, setPhotos] = useState([]);
@@ -50,6 +51,7 @@ export default function App() {
     mapRef.current = mv;
     if (import.meta.env.DEV) window.__mapView = mv; // tylko do diagnostyki w trybie deweloperskim
     mv.onOrtoState(setOrtoState);
+    mv.onRotation(setRotation);
     (async () => {
       const [d, c, vis, cols, b, ph, nt] = await Promise.all([
         store.loadDrawing(),
@@ -413,6 +415,15 @@ export default function App() {
         <div className="map" ref={mapEl} />
 
         <div className="map-buttons">
+          <button
+            className={`round north ${Math.abs(rotation) > 0.001 ? "rotated" : ""}`}
+            onClick={() => mapRef.current?.resetNorth()}
+            title="Północ do góry (mapę obracasz dwoma palcami)"
+          >
+            <span className="north-arrow" style={{ transform: `rotate(${rotation}rad)` }}>
+              ▲<b>N</b>
+            </span>
+          </button>
           <button className={`round ${gpsOn ? 'on' : ''}`} onClick={toMe} title="Do mnie">
             ◎
           </button>

@@ -5,6 +5,7 @@ import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 import { parcelAt } from '../lib/parcels.js';
+import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {} }) {
   const isNew = !rec;
@@ -20,6 +21,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
   const [description, setDescription] = useState(rec?.description || preset?.description || '');
   const [date, setDate] = useState(toLocalInput(rec?.date));
+  // kolor znacznika na mapie (i w DXF); kolejne ujęcie dziedziczy kolor
+  const [color, setColor] = useState(rec?.color || preset?.color || '');
   const [live, setLive] = useState(null);
   const [busy, setBusy] = useState(false);
   const liveRef = useRef(null);
@@ -164,6 +167,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           accuracy: p.src === 'gps' ? p.acc : null,
           heading: h,
           description: description.trim(),
+          color,
           crs,
           hasImage: false,
           externalName: no,
@@ -171,7 +175,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           mime: '',
           updated: new Date().toISOString(),
         }));
-        await onSaveMany(recs, next ? { pos: p, source } : null);
+        await onSaveMany(recs, next ? { pos: p, source, color } : null);
         return;
       }
       const out = {
@@ -185,6 +189,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         accuracy: p.src === 'gps' ? p.acc : null,
         heading: h,
         description: description.trim(),
+        color,
         crs,
         hasImage: source === 'tablet',
         externalName: source === 'aparat' ? numbers.list[0] || '' : '',
@@ -192,7 +197,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         mime: source === 'tablet' ? blob?.type || rec?.mime || 'image/jpeg' : '',
         updated: new Date().toISOString(),
       };
-      await onSave(out, source === 'tablet' ? blob : null, next ? { pos: p, source } : null);
+      await onSave(out, source === 'tablet' ? blob : null, next ? { pos: p, source, color } : null);
     } finally {
       setBusy(false);
     }
@@ -312,6 +317,28 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
       </div>
 
       <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} heading={heading} />
+
+      <div className="field">
+        <label>Kolor znacznika na mapie</label>
+        <div className="swatches">
+          {PHOTO_COLORS.map((c) => {
+            const on = (color || DEFAULT_PHOTO_COLOR.key) === c.key;
+            return (
+              <button
+                type="button"
+                key={c.key}
+                className={`swatch-btn ${on ? 'on' : ''}`}
+                style={{ background: c.hex }}
+                title={c.key}
+                aria-label={c.key}
+                onClick={() => setColor(c.key === DEFAULT_PHOTO_COLOR.key ? '' : c.key)}
+              >
+                {on ? '✓' : ''}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="field">
         <label>Opis</label>

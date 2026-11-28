@@ -1,6 +1,7 @@
 // Eksport do biura: ZIP z Excelem, DXF R12 i zdjęciami.
 import { zipSync, strToU8, Zip, ZipPassThrough, ZipDeflate } from 'fflate';
 import { buildXlsx } from './xlsx.js';
+import { photoColor, DEFAULT_PHOTO_COLOR } from './palette.js';
 
 const PL = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z', Ą: 'A', Ć: 'C', Ę: 'E', Ł: 'L', Ń: 'N', Ó: 'O', Ś: 'S', Ź: 'Z', Ż: 'Z' };
 
@@ -89,7 +90,7 @@ export function prepareNotes(notes) {
 const POS = { gps: 'GPS', mapa: 'wskazane na mapie', dzialka: 'przy numerze działki', naroznik: 'narożnik działki' };
 
 export function photoRows(photos) {
-  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu'];
+  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu', 'Kolor'];
   return [
     head,
     ...photos.map((p) => [
@@ -105,6 +106,7 @@ export function photoRows(photos) {
       POS[p.posSource] || '',
       Number.isFinite(p.accuracy) ? Math.round(p.accuracy * 10) / 10 : '',
       p.originalName || (p.hasImage ? '' : p.cameraName),
+      p.color || DEFAULT_PHOTO_COLOR.key,
     ]),
   ];
 }
@@ -171,21 +173,25 @@ export function buildDxfR12(photos, notes, { textHeight = 1.0, arrowLength = 6 }
   w(0, 'ENDSEC');
 
   w(0, 'SECTION'); w(2, 'ENTITIES');
+  // kolor pojedynczego zdjęcia (DXF kod 62); bez koloru = kolor warstwy
+  let curColor = null;
+  const col = () => curColor && w(62, curColor);
   const point = (layer, e, n) => {
-    w(0, 'POINT'); w(8, layer); w(10, dxfNum(e)); w(20, dxfNum(n)); w(30, '0.0');
+    w(0, 'POINT'); w(8, layer); col(); w(10, dxfNum(e)); w(20, dxfNum(n)); w(30, '0.0');
   };
   const text = (layer, e, n, s, h = textHeight) => {
     const t = transliterate(s).slice(0, 250);
     if (!t.trim()) return;
-    w(0, 'TEXT'); w(8, layer); w(10, dxfNum(e)); w(20, dxfNum(n)); w(30, '0.0'); w(40, dxfNum(h)); w(1, t);
+    w(0, 'TEXT'); w(8, layer); col(); w(10, dxfNum(e)); w(20, dxfNum(n)); w(30, '0.0'); w(40, dxfNum(h)); w(1, t);
   };
   const line = (layer, e1, n1, e2, n2) => {
-    w(0, 'LINE'); w(8, layer);
+    w(0, 'LINE'); w(8, layer); col();
     w(10, dxfNum(e1)); w(20, dxfNum(n1)); w(30, '0.0');
     w(11, dxfNum(e2)); w(21, dxfNum(n2)); w(31, '0.0');
   };
 
   for (const p of photos) {
+    curColor = photoColor(p.color)?.aci ?? null;
     if (!Number.isFinite(p.e) || !Number.isFinite(p.n)) continue;
     point(LAYER_PHOTOS, p.e, p.n);
     if (Number.isFinite(p.heading)) {
@@ -205,6 +211,7 @@ export function buildDxfR12(photos, notes, { textHeight = 1.0, arrowLength = 6 }
     text(LAYER_PHOTOS, p.e + 0.8, p.n + 0.3, head);
     if (p.description) text(LAYER_PHOTOS, p.e + 0.8, p.n - textHeight * 1.2, p.description, textHeight * 0.8);
   }
+  curColor = null;
   for (const n of notes) {
     if (!Number.isFinite(n.e) || !Number.isFinite(n.n)) continue;
     point(LAYER_NOTES, n.e, n.n);
@@ -273,7 +280,7 @@ function buildExportFiles({ photos, notes, crs, drawingName, now = new Date() })
   const ph = preparePhotos(photos);
   const nt = prepareNotes(notes);
   const xlsx = buildXlsx([
-    { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22] },
+    { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22, 12] },
     { name: 'Notatki', rows: noteRows(nt), widths: [6, 28, 13, 13, 14, 50, 17, 18, 12] },
     {
       name: 'Info',

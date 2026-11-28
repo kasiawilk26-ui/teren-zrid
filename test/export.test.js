@@ -88,6 +88,23 @@ describe('DXF R12', () => {
   });
 });
 
+describe('kolor znacznika zdjęcia', () => {
+  it('DXF: kod 62 z kolorem zdjęcia; notatki i zdjęcia bez koloru – kolor warstwy', () => {
+    const ph = preparePhotos([{ ...photos[0], color: 'czerwony' }, photos[1]]);
+    const txt = new TextDecoder('latin1').decode(buildDxfR12(ph, [{ ...notes[0], code: 'N001' }]));
+    const ents = txt.split('ENTITIES')[1].split('\r\n  0\r\n');
+    const red = ents.filter((e) => e.includes('TEREN_ZDJECIA') && /\r\n 62\r\n1\r\n/.test(e));
+    expect(red.length).toBeGreaterThanOrEqual(5); // punkt, strzałka (3 linie), napisy
+    expect(ents.filter((e) => e.includes('TEREN_NOTATKI') && e.includes('\r\n 62\r\n')).length).toBe(0);
+  });
+  it('Excel: kolumna Kolor', () => {
+    const rows = photoRows(preparePhotos([{ ...photos[0], color: 'zielony' }, photos[1]]));
+    expect(rows[0].at(-1)).toBe('Kolor');
+    expect(rows[2].at(-1)).toBe('zielony');
+    expect(rows[1].at(-1)).toBe('niebieski');
+  });
+});
+
 describe('ZIP', () => {
   it('zawiera Excel, DXF, dane.json i zdjęcia o nazwach z Excela', () => {
     const { zip } = buildExportZip({ photos, notes, crs: 'EPSG:2178', drawingName: 'WarstwyOstateczne.DXF', now: new Date('2026-11-28T12:00:00Z') });

@@ -13,6 +13,7 @@ import OSM from 'ol/source/OSM.js';
 import ImageWMS from 'ol/source/ImageWMS.js';
 import { MultiLineString, MultiPoint, Point, Polygon, Circle as CircleGeom } from 'ol/geom.js';
 import { parcelAt } from '../lib/parcels.js';
+import { photoColor, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 import { Style, Stroke, Fill, Text, Circle as CircleStyle, RegularShape } from 'ol/style.js';
 import { register } from 'ol/proj/proj4.js';
 import { get as getProjection } from 'ol/proj.js';
@@ -294,6 +295,7 @@ export class MapView {
         textAlign: H_ALIGN[t.hAlign] || 'left',
         textBaseline: V_ALIGN[t.vAlign] || 'alphabetic',
         overflow: true,
+        rotateWithView: true, // napisy DXF obracają się razem z rysunkiem
       }),
     });
   }
@@ -334,7 +336,7 @@ export class MapView {
   recordStyle(f, res) {
     const r = f.get('r');
     const isPhoto = f.get('rec').type === 'photo';
-    const color = isPhoto ? '#1565c0' : '#2e7d32';
+    const color = isPhoto ? photoColor(r.color)?.hex || DEFAULT_PHOTO_COLOR.hex : '#2e7d32';
     const styles = [];
     if (isPhoto && Number.isFinite(r.heading)) {
       const a = (r.heading * Math.PI) / 180;
@@ -344,6 +346,7 @@ export class MapView {
             points: 3,
             radius: 9,
             rotation: a,
+            rotateWithView: true, // kierunek geograficzny także przy obróconej mapie
             // przesunięcie obraca się razem z kształtem → [0, 15] = 15 px w kierunku zdjęcia
             displacement: [0, 15],
             fill: new Fill({ color }),
@@ -404,6 +407,23 @@ export class MapView {
   zoomTo(coord, resolution = 0.25) {
     const v = this.map.getView();
     v.animate({ center: coord, resolution: Math.min(v.getResolution(), resolution), duration: 400 });
+  }
+
+  /** Obrót mapy (radiany) – do strzałki północy; cb wołane przy każdej zmianie. */
+  onRotation(cb) {
+    this._rotCb = cb;
+    const bind = () => {
+      const v = this.map.getView();
+      v.on('change:rotation', () => cb(v.getRotation()));
+      cb(v.getRotation());
+    };
+    bind();
+    this.map.on('change:view', bind);
+  }
+
+  /** Ustawienie mapy północą do góry. */
+  resetNorth() {
+    this.map.getView().animate({ rotation: 0, duration: 300 });
   }
 
   centerOn(coord) {

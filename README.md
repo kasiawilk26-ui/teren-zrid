@@ -22,6 +22,10 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
+- **Obrót mapy i północ**: mapę obracasz dwoma palcami. Przycisk **N** (strzałka wskazuje północ) ustawia ją z powrotem północą do góry.
+  Napisy z DXF i strzałki kierunku zdjęć obracają się razem z mapą.
+- **Kolor znacznika zdjęcia**: w formularzu zdjęcia jest paleta 8 kolorów. Kolor widać na mapie, w Excelu (kolumna *Kolor*)
+  i w DXF (kolor punktu, strzałki i opisu, do EwMapy). Kolejne ujęcie z tego miejsca dziedziczy kolor.
 - **GPS**: kropka z kołem dokładności, przycisk ◎ („do mnie”). **Szukaj** po numerze działki, JR (np. `G1009`) i TERYT.
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów
