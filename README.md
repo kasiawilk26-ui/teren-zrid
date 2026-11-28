@@ -32,9 +32,15 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Następny numer podpowiada się sam (+1 od ostatnio wpisanego), a przycisk **+1** dodaje kolejny.
   Punkt jest opcjonalny: bez niego numery trafiają w miejsce numeru działki na rysunku.
   Bezpośrednie połączenie z aparatem po Wi-Fi poczeka, aż będzie znany model aparatu (wymaga aplikacji Android).
-- **Kilka ujęć jednej działki z różnych stron**: przycisk **↻ Zapisz i kolejne ujęcie z tego miejsca** zapisuje zdjęcie
-  i od razu otwiera następne z tą samą działką, punktem i opisem oraz z kolejnym numerem (+1). Wystarczy ustawić nowy kierunek.
-  Opis wpisujesz raz, a trafia do każdego ujęcia.
+- **Zdjęcia z narożnika kilku działek** (typowa praca w terenie):
+  1. *Wskaż na mapie* miejsce, z którego robisz zdjęcia. Punkt przyciąga się do najbliższego **narożnika działki**
+     (przycisk *bez przyciągania* to cofa). Przy pozycji z GPS jest przycisk **⌖ Na narożnik (x m)**.
+  2. **🎯 Wskaż na działce**: dotknij fotografowanej działki. Ustawiają się wtedy **działka i kierunek** (azymut od narożnika do wskazanego punktu).
+     Przy otwartym formularzu wystarczy też zwykłe dotknięcie działki na mapie. Kompas jest opcją dodatkową.
+  3. **↻ Zapisz i kolejne ujęcie z tego miejsca**: następne zdjęcie z tego samego punktu, z kolejnym numerem (+1).
+     Dotykasz następnej działki i zapisujesz.
+  - **Jeden opis na działkę:** przy kolejnych zdjęciach tej samej działki opis uzupełnia się sam (ostatni wpisany dla niej).
+    Nowa działka zaczyna od pustego opisu.
 - **Numery zdjęć z galerii tabletu**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
   Aparat połączony z tabletem przesyła zdjęcia do galerii aplikacją producenta (Camera Connect, SnapBridge itp.).
   Aplikacja terenowa odczytuje z nich nazwę pliku i godzinę (EXIF), nic nie kopiuje i nie łączy się z aparatem bezpośrednio. Przebieg pracy:

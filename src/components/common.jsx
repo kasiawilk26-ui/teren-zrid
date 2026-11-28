@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { nearestParcels } from '../lib/geo.js';
-import { parcelAt } from '../lib/parcels.js';
+import { parcelAt, nearestCorner, parcelInDirection } from '../lib/parcels.js';
 
 export function PanelHead({ title, onClose }) {
   return (
@@ -29,7 +29,19 @@ export function fromLocalInput(s) {
 }
 
 /** Położenie: z GPS albo wskazane na mapie. pos = {e, n, src, acc} */
-export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional }) {
+export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional, drawing }) {
+  const parcels = drawing?.parcels;
+  // Narożnik działki blisko punktu z GPS (zdjęcia robione zwykle z narożników).
+  const corner = useMemo(
+    () => (pos && Number.isFinite(pos.e) && pos.src === 'gps' ? nearestCorner(parcels, pos.e, pos.n, 10) : null),
+    [pos, parcels],
+  );
+  const pick = () =>
+    requestPick((c, res) => {
+      // przyciąganie do narożnika w zasięgu ~palca (25 px na mapie)
+      const k = nearestCorner(parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2)));
+      setPos(k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' });
+    });
   useEffect(() => {
     setDraftMark(pos ? [pos.e, pos.n] : null);
   }, [pos, setDraftMark]);
@@ -52,9 +64,19 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
         <button type="button" onClick={fromGps}>
           ◎ Z GPS
         </button>
-        <button type="button" onClick={() => requestPick((c) => setPos({ e: c[0], n: c[1], src: 'mapa' }))}>
+        <button type="button" onClick={pick}>
           ✛ Wskaż na mapie
         </button>
+        {corner && (
+          <button type="button" onClick={() => setPos({ e: corner.x, n: corner.y, src: 'naroznik' })}>
+            ⌖ Na narożnik ({corner.dist.toFixed(1).replace('.', ',')} m)
+          </button>
+        )}
+        {pos?.src === 'naroznik' && pos.raw && (
+          <button type="button" className="ghost" onClick={() => setPos({ e: pos.raw[0], n: pos.raw[1], src: 'mapa' })}>
+            bez przyciągania
+          </button>
+        )}
         {has && (
           <button type="button" className="ghost" onClick={() => setPos(null)}>
             Wyczyść
@@ -68,7 +90,15 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
             X {pos.n.toFixed(2)} · Y {pos.e.toFixed(2)}
             <small>
               {' '}
-              ({pos.src === 'gps' ? `GPS ±${Math.round(pos.acc ?? 0)} m` : pos.src === 'dzialka' ? 'przy numerze działki' : 'z mapy'})
+              (
+              {pos.src === 'gps'
+                ? `GPS ±${Math.round(pos.acc ?? 0)} m`
+                : pos.src === 'dzialka'
+                  ? 'przy numerze działki'
+                  : pos.src === 'naroznik'
+                    ? 'narożnik działki'
+                    : 'z mapy'}
+              )
             </small>
           </>
         )}
@@ -79,15 +109,28 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
 }
 
 /** Działka: pole z podpowiedziami (najbliższe numery) i listą wszystkich numerów. */
-export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef, tappedParcel }) {
+export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef, tappedParcel, heading }) {
   const hasPos = pos && Number.isFinite(pos.e);
+  const h = heading === '' || heading == null ? NaN : parseFloat(String(heading).replace(',', '.'));
+  // Działka w kierunku zdjęcia (stojąc na narożniku kilku działek) – ma pierwszeństwo.
+  const ahead = useMemo(
+    () => (hasPos && Number.isFinite(h) ? parcelInDirection(drawing?.parcels, pos.e, pos.n, h) : null),
+    [drawing, pos, hasPos, h],
+  );
   // Działka (poligon), w której leży punkt – pewniejsza niż najbliższy napis.
-  const inside = useMemo(() => (hasPos ? parcelAt(drawing?.parcels, pos.e, pos.n) : null), [drawing, pos, hasPos]);
+  const inside = useMemo(
+    () => (hasPos && pos.src !== 'naroznik' ? parcelAt(drawing?.parcels, pos.e, pos.n) : null),
+    [drawing, pos, hasPos],
+  );
   const near = useMemo(() => {
-    const list = hasPos ? nearestParcels(drawing, pos.e, pos.n, { limit: 6 }) : [];
-    if (!inside) return list;
-    return [{ text: inside.id, kind: 'inside', dist: 0 }, ...list.filter((p) => p.text !== inside.id)].slice(0, 6);
-  }, [drawing, pos, hasPos, inside]);
+    let list = hasPos ? nearestParcels(drawing, pos.e, pos.n, { limit: 6 }) : [];
+    const top = [];
+    if (ahead) top.push({ text: ahead.id, kind: 'ahead', dist: 0 });
+    if (inside && inside.id !== ahead?.id) top.push({ text: inside.id, kind: 'inside', dist: 0 });
+    const ids = new Set(top.map((t) => t.text));
+    list = list.filter((p) => !ids.has(p.text));
+    return [...top, ...list].slice(0, 6);
+  }, [drawing, pos, hasPos, inside, ahead]);
   const last = useRef(null);
   // Automatyczna podpowiedź: działka pod punktem, a gdy jej brak – najbliższy TERYT
   // (jeśli pole jest puste lub wypełnione automatycznie).
@@ -98,7 +141,7 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef,
     last.current = key;
     if (!value || autoRef.current) {
       const teryt = near.find((p) => p.kind === 'teryt' && p.dist <= near[0].dist + 15);
-      setValue((near[0].kind === 'inside' ? near[0] : teryt || near[0]).text);
+      setValue((near[0].kind === 'inside' || near[0].kind === 'ahead' ? near[0] : teryt || near[0]).text);
       autoRef.current = true;
     }
   }, [near, value, setValue, autoRef]);
@@ -140,7 +183,7 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef,
                 setValue(p.text);
               }}
             >
-              {p.text} <small>{p.kind === 'inside' ? 'działka pod punktem' : `${KIND_LABEL[p.kind]} · ${Math.round(p.dist)} m`}</small>
+              {p.text} <small>{p.kind === 'ahead' ? 'w kierunku zdjęcia' : p.kind === 'inside' ? 'działka pod punktem' : `${KIND_LABEL[p.kind]} · ${Math.round(p.dist)} m`}</small>
             </button>
           ))}
         </div>

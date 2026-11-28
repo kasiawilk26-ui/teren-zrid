@@ -130,6 +130,12 @@ export default function App() {
   }, [labeled, showRec]);
 
   const parcelIds = useMemo(() => allParcelIds(drawing), [drawing]);
+  // ostatni opis każdej działki (jeden opis na działkę, podpowiadany przy kolejnych zdjęciach)
+  const parcelDescriptions = useMemo(() => {
+    const m = {};
+    for (const p of [...photos].sort(byDate)) if (p.parcel && p.description) m[p.parcel] = p.description;
+    return m;
+  }, [photos]);
 
   // ---------- GPS ----------
   useEffect(() => {
@@ -213,13 +219,13 @@ export default function App() {
   const [tappedParcel, setTappedParcel] = useState(null); // {p, t} – do formularza
   useEffect(() => {
     if (!mapRef.current) return;
-    mapRef.current.onParcel = (p) => {
+    mapRef.current.onParcel = (p, coord) => {
       if (picking) return;
       if (editing) {
         // formularz otwarty: dotknięta działka trafia do pola „Działka”
         if (p) {
           mapRef.current.highlightParcel(p);
-          setTappedParcel({ p, t: Date.now() });
+          setTappedParcel({ p, coord, t: Date.now() });
         }
         return;
       }
@@ -249,10 +255,10 @@ export default function App() {
   // ---------- wskazywanie punktu na mapie ----------
   const requestPick = useCallback((cb) => {
     setPicking(true);
-    mapRef.current.setPickMode((coord) => {
+    mapRef.current.setPickMode((coord, res) => {
       mapRef.current.setPickMode(null);
       setPicking(false);
-      cb(coord);
+      cb(coord, res);
     });
   }, []);
   const cancelPick = () => {
@@ -263,7 +269,7 @@ export default function App() {
   useEffect(() => {
     if (!mapRef.current) return;
     mapRef.current.onSelect = (sel) => {
-      if (editing || picking) return;
+      if (editing || picking) return false; // przy otwartym formularzu dotknięcie idzie do działki
       const rec = (sel.type === 'photo' ? photos : notes).find((r) => r.id === sel.id);
       if (rec) {
         setPanel(null);
@@ -370,6 +376,7 @@ export default function App() {
     say,
     tappedParcel,
     preset: editing?.preset,
+    parcelDescriptions,
   };
 
   return (

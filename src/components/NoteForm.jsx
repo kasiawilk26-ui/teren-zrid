@@ -68,6 +68,7 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
         requestPick={requestPick}
         setDraftMark={setDraftMark}
         optional
+        drawing={drawing}
       />
 
       <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} />

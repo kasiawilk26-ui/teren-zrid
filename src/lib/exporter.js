@@ -86,7 +86,7 @@ export function prepareNotes(notes) {
   return [...notes].sort(byDate).map((n, i) => ({ ...n, lp: i + 1, code: 'N' + String(i + 1).padStart(3, '0') }));
 }
 
-const POS = { gps: 'GPS', mapa: 'wskazane na mapie', dzialka: 'przy numerze działki' };
+const POS = { gps: 'GPS', mapa: 'wskazane na mapie', dzialka: 'przy numerze działki', naroznik: 'narożnik działki' };
 
 export function photoRows(photos) {
   const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu'];

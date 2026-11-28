@@ -4,8 +4,9 @@ import { watchCompass } from '../lib/sensors.js';
 import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
+import { parcelAt } from '../lib/parcels.js';
 
-export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
+export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {} }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : preset?.source || 'tablet');
@@ -23,6 +24,13 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const [busy, setBusy] = useState(false);
   const liveRef = useRef(null);
   const autoParcel = useRef(isNew && !preset?.parcel);
+  // Opis jest jeden na działkę: przy nowym zdjęciu podpowiada się ostatni opis wybranej działki.
+  const descAuto = useRef(isNew && !preset?.description);
+  useEffect(() => {
+    if (!descAuto.current) return;
+    setDescription(parcelDescriptions[parcel.trim()] || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parcel]);
   const fileRef = useRef(null);
 
   // Nowe zdjęcie: od razu pozycja z GPS (jeśli włączony / włącz go).
@@ -46,6 +54,35 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     if (isNew && source === 'aparat' && !externalName && lastNo) setExternalName(nextPhotoNumber(lastNo));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, lastNo]);
+
+  // Kierunek z dotknięcia: azymut od miejsca zdjęcia do wskazanego punktu na działce.
+  const headingFromTap = useRef(false);
+  const hasPoint = !!(pos && Number.isFinite(pos.e));
+  const aimAt = (c) => {
+    if (!hasPoint) return;
+    const dE = c[0] - pos.e;
+    const dN = c[1] - pos.n;
+    if (Math.hypot(dE, dN) < 0.3) return;
+    const az = ((Math.atan2(dE, dN) * 180) / Math.PI + 360) % 360;
+    setHeading(String(Math.round(az)));
+    headingFromTap.current = true;
+  };
+  const pickTarget = () =>
+    requestPick((c) => {
+      const p = parcelAt(drawing?.parcels, c[0], c[1]);
+      if (p) {
+        autoParcel.current = false;
+        setParcel(p.id);
+      }
+      aimAt(c);
+    });
+  // Dotknięcie działki na mapie przy otwartym formularzu ustawia też kierunek,
+  // jeśli kierunek nie był wpisany ręcznie ani wzięty z kompasu.
+  useEffect(() => {
+    if (!tappedParcel?.coord) return;
+    if (heading === '' || headingFromTap.current) aimAt(tappedParcel.coord);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tappedParcel]);
 
   const numbers = source === 'aparat' ? expandPhotoNumbers(externalName) : { list: [], error: '' };
 
@@ -134,7 +171,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           mime: '',
           updated: new Date().toISOString(),
         }));
-        await onSaveMany(recs, next ? { parcel: parcel.trim(), pos: p, description: description.trim(), source } : null);
+        await onSaveMany(recs, next ? { pos: p, source } : null);
         return;
       }
       const out = {
@@ -155,7 +192,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         mime: source === 'tablet' ? blob?.type || rec?.mime || 'image/jpeg' : '',
         updated: new Date().toISOString(),
       };
-      await onSave(out, source === 'tablet' ? blob : null, next ? { parcel: parcel.trim(), pos: p, description: description.trim(), source } : null);
+      await onSave(out, source === 'tablet' ? blob : null, next ? { pos: p, source } : null);
     } finally {
       setBusy(false);
     }
@@ -166,7 +203,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
       <PanelHead title={isNew ? (preset?.pos ? 'Kolejne ujęcie' : 'Nowe zdjęcie') : 'Zdjęcie'} onClose={onCancel} />
       {isNew && preset?.pos && (
         <p className="info small">
-          To samo miejsce, działka i opis co w poprzednim zdjęciu. Zmień <b>kierunek</b> (np. „Z kompasu”) i ewentualnie opis.
+          Kolejne ujęcie z tego samego miejsca. Naciśnij <b>🎯 Wskaż na działce</b> albo dotknij następnej działki na mapie: działka i kierunek ustawią się same. Opis działki uzupełni się, jeśli już był wpisany.
         </p>
       )}
       <div className="seg">
@@ -236,26 +273,57 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         requestPick={requestPick}
         setDraftMark={setDraftMark}
         optional={source === 'aparat'}
+        drawing={drawing}
       />
       {source === 'aparat' && <small className="muted">Bez punktu numery trafią w miejsce numeru działki na rysunku.</small>}
 
       <div className="field">
         <label>Kierunek zdjęcia [°] (0 = północ, 90 = wschód)</label>
         <div className="row">
-          <input className="num" inputMode="decimal" value={heading} onChange={(e) => setHeading(e.target.value)} placeholder="np. 135" />
-          <button type="button" disabled={live === null} onClick={() => setHeading(String(Math.round(liveRef.current)))}>
+          <input
+            className="num"
+            inputMode="decimal"
+            value={heading}
+            onChange={(e) => {
+              headingFromTap.current = false;
+              setHeading(e.target.value);
+            }}
+            placeholder="np. 135"
+          />
+          <button type="button" className="primary" disabled={!hasPoint} onClick={pickTarget}>
+            🎯 Wskaż na działce
+          </button>
+          <button
+            type="button"
+            disabled={live === null}
+            onClick={() => {
+              headingFromTap.current = false;
+              setHeading(String(Math.round(liveRef.current)));
+            }}
+          >
             🧭 Z kompasu
           </button>
-          <span className="muted">{live === null ? 'kompas niedostępny' : `teraz: ${Math.round(live)}°`}</span>
+          <span className="muted small">{live === null ? 'kompas niedostępny' : `teraz: ${Math.round(live)}°`}</span>
         </div>
-        <small className="muted">Skieruj tył tabletu (aparat) w stronę fotografowanego miejsca i naciśnij „Z kompasu”.</small>
+        <small className="muted">
+          „🎯 Wskaż na działce”: dotknij punktu na fotografowanej działce. Działka i kierunek (od miejsca, w którym stoisz) ustawią się same.
+          Możesz też po prostu dotknąć działki na mapie.
+        </small>
       </div>
 
-      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} />
+      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} heading={heading} />
 
       <div className="field">
         <label>Opis</label>
-        <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="co widać na zdjęciu" />
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(e) => {
+            descAuto.current = false;
+            setDescription(e.target.value);
+          }}
+          placeholder="opis działki / co widać na zdjęciu"
+        />
       </div>
       <div className="field">
         <label>Data</label>

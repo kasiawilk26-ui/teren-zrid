@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildParcels, parcelAt, nodeSegments, polygonizeSegments } from '../src/lib/parcels.js';
+import { buildParcels, parcelAt, nodeSegments, polygonizeSegments, nearestCorner, parcelInDirection } from '../src/lib/parcels.js';
 import { parseDxf, decodeDxfBytes } from '../src/lib/dxf.js';
 
 const layer = (name, kind, lines = [], texts = []) => ({ name, norm: name, kind, lines, texts, points: [] });
@@ -46,6 +46,40 @@ describe('poligony z linii', () => {
     expect(parcelAt(parcels, 7, 7).id).toBe('200');
     expect(parcelAt(parcels, 15, 15).id).toBe('180202_2_0002_100/1');
     expect(parcelAt(parcels, 30, 30)).toBe(null);
+  });
+});
+
+describe('narożniki i kierunek', () => {
+  // cztery działki 10×10 stykające się w punkcie (10,10)
+  const sq = (x0, y0, id) => ({
+    id,
+    area: 100,
+    bbox: [x0, y0, x0 + 10, y0 + 10],
+    rings: [
+      [
+        [x0, y0],
+        [x0 + 5, y0], // punkt na boku – nie narożnik
+        [x0 + 10, y0],
+        [x0 + 10, y0 + 10],
+        [x0, y0 + 10],
+        [x0, y0],
+      ],
+    ],
+  });
+  const parcels = [sq(0, 0, 'SW'), sq(10, 0, 'SE'), sq(0, 10, 'NW'), sq(10, 10, 'NE')];
+
+  it('najbliższy narożnik, bez punktów na bokach', () => {
+    expect(nearestCorner(parcels, 11, 9, 5)).toMatchObject({ x: 10, y: 10 });
+    expect(nearestCorner(parcels, 5.2, 0.3, 2)).toBe(null); // (5,0) to punkt na boku
+    expect(nearestCorner(parcels, 50, 50, 5)).toBe(null);
+  });
+
+  it('działka w kierunku zdjęcia z narożnika', () => {
+    expect(parcelInDirection(parcels, 10, 10, 45).id).toBe('NE');
+    expect(parcelInDirection(parcels, 10, 10, 135).id).toBe('SE');
+    expect(parcelInDirection(parcels, 10, 10, 225).id).toBe('SW');
+    expect(parcelInDirection(parcels, 10, 10, 315).id).toBe('NW');
+    expect(parcelInDirection(parcels, 10, 10, null)).toBe(null);
   });
 });
 

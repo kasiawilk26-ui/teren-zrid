@@ -93,21 +93,19 @@ export class MapView {
     this.map.on('singleclick', (ev) => {
       if (this.onPick) {
         const cb = this.onPick;
-        cb(ev.coordinate);
+        cb(ev.coordinate, this.map.getView().getResolution());
         return;
       }
       const f = this.map.forEachFeatureAtPixel(ev.pixel, (ft) => ft, {
         layerFilter: (l) => l === this.recordLayer,
         hitTolerance: 10,
       });
-      if (f && this.onSelect) {
-        this.onSelect(f.get('rec'));
-        return;
-      }
+      // znacznik zdjęcia/notatki – chyba że aplikacja go nie obsłużyła (np. otwarty formularz)
+      if (f && this.onSelect && this.onSelect(f.get('rec')) !== false) return;
       // dotknięcie działki → zaznaczenie
       if (this.onParcel) {
         const [x, y] = ev.coordinate;
-        this.onParcel(parcelAt(this.parcels, x, y));
+        this.onParcel(parcelAt(this.parcels, x, y), ev.coordinate);
       }
     });
     this.map.on('moveend', () => this.onMoveEnd?.(this.map.getView().getCenter(), this.map.getView().getResolution()));

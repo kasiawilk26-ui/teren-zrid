@@ -327,6 +327,51 @@ export function parcelAt(parcels, x, y) {
   return best;
 }
 
+/**
+ * Najbliższy narożnik (wierzchołek granicy działki) w promieniu maxDist [m].
+ * Wierzchołki leżące na prostej (kąt ~180°) są pomijane – to nie narożniki, tylko punkty na boku.
+ * @returns {{x:number, y:number, dist:number}|null}
+ */
+export function nearestCorner(parcels, x, y, maxDist = 10) {
+  let best = null;
+  for (const p of parcels || []) {
+    const b = p.bbox;
+    if (x < b[0] - maxDist || x > b[2] + maxDist || y < b[1] - maxDist || y > b[3] + maxDist) continue;
+    for (const ring of p.rings) {
+      const n = ring.length - 1; // ostatni = pierwszy
+      for (let i = 0; i < n; i++) {
+        const [vx, vy] = ring[i];
+        const d = Math.hypot(vx - x, vy - y);
+        if (d > maxDist || (best && d >= best.dist)) continue;
+        const [ax, ay] = ring[(i - 1 + n) % n];
+        const [cx, cy] = ring[(i + 1) % n];
+        const cross = (vx - ax) * (cy - vy) - (vy - ay) * (cx - vx);
+        const l1 = Math.hypot(vx - ax, vy - ay);
+        const l2 = Math.hypot(cx - vx, cy - vy);
+        if (l1 > 0 && l2 > 0 && Math.abs(cross / (l1 * l2)) < 0.05) continue; // prawie prosta linia
+        best = { x: vx, y: vy, dist: d };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Działka widoczna w kierunku zdjęcia: pierwsza działka napotkana na półprostej z punktu
+ * w kierunku azymutu (0° = północ). Przydatne, gdy stoi się na narożniku kilku działek.
+ */
+export function parcelInDirection(parcels, x, y, headingDeg, { steps = [1.5, 3, 5, 8, 12, 18, 25] } = {}) {
+  if (!Number.isFinite(headingDeg)) return null;
+  const a = (headingDeg * Math.PI) / 180;
+  const dx = Math.sin(a);
+  const dy = Math.cos(a);
+  for (const d of steps) {
+    const p = parcelAt(parcels, x + dx * d, y + dy * d);
+    if (p) return p;
+  }
+  return null;
+}
+
 /** Działka o danym identyfikatorze (TERYT, numer albo numer przed podziałem). */
 export function parcelById(parcels, id) {
   if (!id) return null;
