@@ -30,6 +30,7 @@ export default function App() {
   const [editing, setEditing] = useState(null); // {type, rec}
   const [picking, setPicking] = useState(false);
   const [gpsOn, setGpsOn] = useState(false);
+  const [gpsTry, setGpsTry] = useState(0); // ponowne uruchomienie GPS po odmowie lub błędzie
   const [gpsRaw, setGpsRaw] = useState(null);
   const [gpsErr, setGpsErr] = useState('');
   const [toast, setToast] = useState('');
@@ -148,7 +149,7 @@ export default function App() {
       },
       (m) => setGpsErr(m),
     );
-  }, [gpsOn]);
+  }, [gpsOn, gpsTry]);
 
   const gps = useMemo(() => {
     if (!gpsRaw) return null;
@@ -165,6 +166,14 @@ export default function App() {
   }, [gps]);
 
   const toMe = () => {
+    if (gpsErr) {
+      // po odmowie/błędzie zapytaj o lokalizację jeszcze raz
+      followRef.current = true;
+      setGpsOn(true);
+      setGpsTry((n) => n + 1);
+      say('Ponawiam lokalizację…');
+      return;
+    }
     if (!gpsOn) {
       followRef.current = true;
       setGpsOn(true);
@@ -367,7 +376,10 @@ export default function App() {
     crs,
     gps,
     gpsOn,
-    startGps: () => setGpsOn(true),
+    startGps: () => {
+      setGpsOn(true);
+      if (gpsErr) setGpsTry((n) => n + 1);
+    },
     parcelIds,
     requestPick,
     setDraftMark: (c) => mapRef.current?.setMark(c, 'draft'),

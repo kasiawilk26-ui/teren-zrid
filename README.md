@@ -82,6 +82,15 @@ Najpierw trzeba więc opublikować aplikację (patrz niżej, „Publikacja”).
 5. Raz uruchom aplikację **z siecią**. Od tej pory działa bez internetu (bez podkładu mapy).
 6. Kompas: przed wyjazdem skalibruj go (ruch „ósemką” tabletem). Kierunek to azymut osi tylnego aparatu.
 
+**„Brak zgody na lokalizację”** – sprawdź po kolei:
+1. Android: przeciągnij górny pasek w dół i włącz **Lokalizację**.
+   W *Ustawienia → Lokalizacja* ustaw też dokładną lokalizację (Usługi lokalizacji → Dokładność lokalizacji Google: wł.).
+2. Uprawnienie Chrome: *Ustawienia → Aplikacje → Chrome → Uprawnienia → Lokalizacja* → **Zezwalaj tylko podczas używania aplikacji**
+   i włącz **Używaj dokładnej lokalizacji**.
+3. Zgoda dla strony: Chrome → **⋮ → Ustawienia → Ustawienia witryn → Lokalizacja**. Jeśli `kasiawilk26-ui.github.io` jest na liście
+   *Zablokowane*, dotknij jej i wybierz **Zezwalaj**. W zwykłej karcie Chrome to samo jest pod ikoną kłódki obok adresu.
+4. Wróć do aplikacji i naciśnij **◎**. Aplikacja zapyta jeszcze raz. Gdy pojawi się okno, wybierz *Zezwalaj podczas korzystania z aplikacji*.
+
 Po pracy wybierz **📦 Eksport**, potem *Przygotuj paczkę ZIP*, potem *Zapisz do Pobranych*.
 Plik przenieś do biura kablem USB, przez pocztę albo dysk. Dane zostają na tablecie, dopóki nie usuniesz ich przyciskiem na dole panelu eksportu.
 

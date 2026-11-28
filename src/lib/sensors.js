@@ -11,7 +11,7 @@ export function watchGps(cb, onError) {
     (e) => {
       const msg =
         e.code === 1
-          ? 'Brak zgody na lokalizację (lub strona nie jest pod https).'
+          ? 'Brak zgody na lokalizację – zezwól w ustawieniach (patrz README) i naciśnij ◎.'
           : e.code === 2
             ? 'Nie można ustalić pozycji – sprawdź, czy lokalizacja jest włączona.'
             : 'GPS: przekroczony czas oczekiwania.';
