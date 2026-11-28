@@ -19,6 +19,7 @@ export default function App() {
   const [drawing, setDrawing] = useState(null);
   const [crs, setCrs] = useState('EPSG:2178');
   const [visibility, setVisibility] = useState({});
+  const [colors, setColors] = useState({});
   const [base, setBase] = useState('orto');
   const [ortoState, setOrtoState] = useState('');
   const lastNonOrto = useRef('osm');
@@ -49,10 +50,11 @@ export default function App() {
     if (import.meta.env.DEV) window.__mapView = mv; // tylko do diagnostyki w trybie deweloperskim
     mv.onOrtoState(setOrtoState);
     (async () => {
-      const [d, c, vis, b, ph, nt] = await Promise.all([
+      const [d, c, vis, cols, b, ph, nt] = await Promise.all([
         store.loadDrawing(),
         store.getSetting('crs', 'EPSG:2178'),
         store.getSetting('visibility', {}),
+        store.getSetting('colors', {}),
         store.getSetting('base', 'orto'),
         store.listRecords('photos'),
         store.listRecords('notes'),
@@ -60,6 +62,8 @@ export default function App() {
       setCrs(c);
       mv.setCrs(c);
       setVisibility(vis);
+      setColors(cols);
+      mv.setColors(cols); // przed rysunkiem – warstwy od razu w wybranych kolorach
       setBase(b);
       setPhotos(ph);
       setNotes(nt);
@@ -169,7 +173,8 @@ export default function App() {
 
   // ---------- rysunek ----------
   const onDrawingLoaded = async (d, newCrs) => {
-    const vis = {};
+    // zachowaj ustawienia widoczności warstw (po nazwie) z poprzedniego rysunku
+    const vis = { ...visibility };
     setDrawing(d);
     setVisibility(vis);
     if (newCrs !== crs) {
@@ -178,7 +183,7 @@ export default function App() {
       await store.setSetting('crs', newCrs);
     }
     mapRef.current.setDrawing(d, vis);
-    mapRef.current.setParcels(d.parcels || [], true);
+    mapRef.current.setParcels(d.parcels || [], vis.__parcels !== false);
     mapRef.current.highlightParcel(null);
     setSelParcel(null);
     mapRef.current.fitDrawing(d);
@@ -187,6 +192,12 @@ export default function App() {
     await store.setSetting('visibility', vis);
     setPanel(null);
     say(`Wczytano ${d.name}: ${d.layers.length} warstw, ${(d.parcels || []).length} działek.`);
+  };
+
+  const changeColors = (next) => {
+    setColors(next);
+    mapRef.current.setColors(next);
+    store.setSetting('colors', next);
   };
 
   const toggleLayer = (name, v) => {
@@ -463,6 +474,8 @@ export default function App() {
               online={online}
               showRec={showRec}
               setShowRec={setShowRec}
+              colors={colors}
+              setColors={changeColors}
               onClose={() => setPanel(null)}
             />
           )}

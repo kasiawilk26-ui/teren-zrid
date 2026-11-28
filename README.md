@@ -19,6 +19,9 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Na S-19 powstaje 1744 działek w mniej niż 1 s. **Dotknięcie działki** podświetla ją i pokazuje kartę: TERYT, rodzaj zajęcia, numer, JR, numer przed podziałem i powierzchnię.
   Z karty od razu otworzysz 📷 Zdjęcie albo 📝 Notatkę z wpisaną działką. Przy otwartym formularzu dotknięcie działki na mapie wpisuje jej numer.
   Gdy punkt zdjęcia leży w działce, podpowiedź „działka pod punktem” ma pierwszeństwo przed najbliższym napisem.
+- **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
+  Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
+  Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
 - **GPS**: kropka z kołem dokładności, przycisk ◎ („do mnie”). **Szukaj** po numerze działki, JR (np. `G1009`) i TERYT.
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów

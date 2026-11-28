@@ -588,3 +588,35 @@ small.info {
   background: #fff1e0;
   color: #c75b00;
 }
+.group-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.color-pick {
+  width: 46px;
+  height: 36px;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 8px;
+  flex: none;
+  cursor: pointer;
+}
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.color-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400 !important;
+  font-size: 0.92rem;
+}
+.color-item input[type='range'] {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}

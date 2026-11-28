@@ -24,7 +24,14 @@ register(proj4);
 for (const [code, ext] of Object.entries(CRS_EXTENTS)) getProjection(code)?.setExtent(ext);
 
 // Kolory linii na ortofotomapie (pas i czasowe zostają czerwony/pomarańczowy).
-const ORTO_COLORS = { dzialki: '#fff59d', przed: 'rgba(255,255,255,0.75)', inne: '#80deea' };
+export const ORTO_COLORS = { dzialki: '#fff59d', przed: 'rgba(255,255,255,0.75)', inne: '#80deea' };
+export const DEFAULT_FILL = { pas: '#e00000', czasowe: '#ff8c00', inne: '#787878' };
+
+function hexToRgba(hex, a) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return hex;
+  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+}
 
 const H_ALIGN =['left', 'center', 'right'];
 const V_ALIGN = ['alphabetic', 'bottom', 'middle', 'top'];
@@ -136,9 +143,31 @@ export class MapView {
   }
 
   parcelStyle(f) {
-    const occ = f.get('occ');
-    const fill = occ === 'pas' ? 'rgba(224,0,0,0.16)' : occ === 'czasowe' ? 'rgba(255,140,0,0.16)' : 'rgba(120,120,120,0.06)';
-    return (this._pstyles ||= {})[occ || 'x'] ||= new Style({ fill: new Fill({ color: fill }) });
+    const occ = f.get('occ') || 'inne';
+    return ((this._pstyles ||= {})[occ] ||= new Style({ fill: new Fill({ color: this.fillColor(occ) }) }));
+  }
+
+  /** Kolor wypełnienia działek: kolor (własny lub domyślny) + przezroczystość. */
+  fillColor(occ) {
+    const c = this.colors?.['fill_' + occ] || DEFAULT_FILL[occ];
+    const op = (this.colors?.fillOpacity ?? 16) / 100;
+    return hexToRgba(c, occ === 'inne' ? op * 0.4 : op);
+  }
+
+  /**
+   * Kolory wybrane przez użytkowniczkę: { <rodzaj warstwy>: '#rrggbb', fill_pas, fill_czasowe, fill_inne, fillOpacity (0–100) }.
+   * Brak wpisu = kolor domyślny.
+   */
+  setColors(colors) {
+    this.colors = colors || {};
+    this._pstyles = {};
+    this.parcelLayer.changed();
+    this.restyleLines();
+    for (const [, texts] of this.drawingLayers.values()) texts.changed();
+  }
+
+  textColor(kind) {
+    return this.colors?.[kind] || (KIND_STYLE[kind] || KIND_STYLE.inne).color;
   }
 
   /** Podświetla działkę (lub czyści, gdy null). */
@@ -169,7 +198,8 @@ export class MapView {
   lineStyleFor(kind) {
     const st = KIND_STYLE[kind] || KIND_STYLE.inne;
     const onOrto = this.base === 'orto';
-    const color = onOrto ? ORTO_COLORS[kind] || st.color : st.color;
+    // własny kolor ma pierwszeństwo; domyślnie na ortofoto jaśniejsze linie
+    const color = this.colors?.[kind] || (onOrto ? ORTO_COLORS[kind] || st.color : st.color);
     const width = (st.width || 1) + (onOrto && (kind === 'dzialki' || kind === 'przed' || kind === 'inne') ? 0.5 : 0);
     return new Style({
       stroke: new Stroke({ color, width, lineDash: st.dash }),
@@ -236,12 +266,12 @@ export class MapView {
           return f;
         }),
       });
-      const color = (KIND_STYLE[l.kind] || KIND_STYLE.inne).color;
+      const kind = l.kind;
       const textLayer = new VectorLayer({
         source: textSrc,
         zIndex: 30 + (l.kind === 'jr' ? 1 : 0),
         visible: vis,
-        style: (f, res) => this.textStyle(f.get('t'), res, color),
+        style: (f, res) => this.textStyle(f.get('t'), res, this.textColor(kind)),
         renderBuffer: 200,
         updateWhileInteracting: false,
       });

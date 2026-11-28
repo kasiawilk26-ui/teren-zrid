@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanelHead, KIND_LABEL } from './common.jsx';
 import { CRS_LABELS } from '../lib/crs.js';
 import { KIND_STYLE, parseInWorker } from '../lib/drawing.js';
+import { DEFAULT_FILL } from '../map/MapView.js';
 import { searchTexts } from '../lib/geo.js';
 import { buildExportZipBlob, exportFileName, fmtDate } from '../lib/exporter.js';
 import { getPhotoBlob, storageEstimate } from '../lib/store.js';
@@ -104,7 +105,14 @@ export function LoadPanel({ drawing, crs, hasRecords, onLoaded, onClose }) {
 
 // ---------------- Warstwy ----------------
 
-export function LayersPanel({ drawing, visibility, onToggle, base, setBase, online, showRec, setShowRec, onClose }) {
+/** Wybór koloru: kwadracik z kolorem (systemowy próbnik). */
+function ColorPick({ value, onChange, title }) {
+  return <input type="color" className="color-pick" value={value} title={title || 'Zmień kolor'} onChange={(e) => onChange(e.target.value)} />;
+}
+
+export function LayersPanel({ drawing, visibility, onToggle, base, setBase, online, showRec, setShowRec, colors = {}, setColors, onClose }) {
+  const setColor = (key, val) => setColors({ ...colors, [key]: val });
+  const customCount = Object.keys(colors).length;
   const groups = useMemo(() => {
     const g = {};
     for (const l of drawing?.layers || []) (g[l.kind] ||= []).push(l);
@@ -146,8 +154,30 @@ export function LayersPanel({ drawing, visibility, onToggle, base, setBase, onli
           <label>Działki (obszary z rysunku)</label>
           <label className="check">
             <input type="checkbox" checked={visibility.__parcels !== false} onChange={(e) => onToggle('__parcels', e.target.checked)} />
-            <span className="swatch txt" style={{ background: 'rgba(224,0,0,0.35)' }} />
-            Wypełnienie działek ({drawing.parcels.length}): pas – czerwone, czasowe – pomarańczowe
+            Wypełnienie działek ({drawing.parcels.length})
+          </label>
+          <div className="color-row">
+            {[
+              ['pas', 'pas drogowy'],
+              ['czasowe', 'czasowe zajęcie'],
+              ['inne', 'pozostałe'],
+            ].map(([k, label]) => (
+              <label key={k} className="color-item">
+                <ColorPick value={colors['fill_' + k] || DEFAULT_FILL[k]} onChange={(v) => setColor('fill_' + k, v)} />
+                {label}
+              </label>
+            ))}
+          </div>
+          <label className="color-item">
+            Krycie wypełnienia: {colors.fillOpacity ?? 16}%
+            <input
+              type="range"
+              min="0"
+              max="70"
+              step="2"
+              value={colors.fillOpacity ?? 16}
+              onChange={(e) => setColor('fillOpacity', Number(e.target.value))}
+            />
           </label>
           {drawing.parcelStats && (
             <small className="muted">
@@ -158,6 +188,16 @@ export function LayersPanel({ drawing, visibility, onToggle, base, setBase, onli
         </div>
       )}
       {!drawing && <p className="muted">Brak rysunku.</p>}
+      {drawing && (
+        <div className="row">
+          <small className="muted" style={{ flex: 1 }}>
+            Kolor zmienisz, dotykając kwadracika po prawej stronie warstwy.
+          </small>
+          <button disabled={!customCount} onClick={() => confirm('Przywrócić domyślne kolory wszystkich warstw?') && setColors({})}>
+            Kolory domyślne
+          </button>
+        </div>
+      )}
       {order
         .filter((k) => groups[k])
         .map((k) => {
@@ -166,11 +206,13 @@ export function LayersPanel({ drawing, visibility, onToggle, base, setBase, onli
           const allOn = ls.every((l) => visibility[l.name] !== false);
           return (
             <div className="group" key={k}>
-              <label className="check group-head">
-                <input type="checkbox" checked={allOn} onChange={(e) => setGroup(ls, e.target.checked)} />
-                <span className={`swatch ${k.startsWith('nr') || k === 'jr' || k === 'teryt' ? 'txt' : ''}`} style={{ background: st.color }} />
-                <b>{st.label}</b>
-              </label>
+              <div className="group-head-row">
+                <label className="check group-head">
+                  <input type="checkbox" checked={allOn} onChange={(e) => setGroup(ls, e.target.checked)} />
+                  <b>{st.label}</b>
+                </label>
+                <ColorPick value={colors[k] || st.color} onChange={(v) => setColor(k, v)} title={`Kolor: ${st.label}`} />
+              </div>
               {ls.length > 1 &&
                 ls.map((l) => (
                   <label className="check sub" key={l.name}>
