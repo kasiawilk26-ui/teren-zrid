@@ -1,0 +1,357 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PanelHead, KIND_LABEL } from './common.jsx';
+import { CRS_LABELS } from '../lib/crs.js';
+import { KIND_STYLE, parseInWorker } from '../lib/drawing.js';
+import { searchTexts } from '../lib/geo.js';
+import { buildExportZipBlob, exportFileName, fmtDate } from '../lib/exporter.js';
+import { getPhotoBlob, storageEstimate } from '../lib/store.js';
+
+// ---------------- Wczytanie rysunku ----------------
+
+export function LoadPanel({ drawing, crs, hasRecords, onLoaded, onClose }) {
+  const [sel, setSel] = useState(crs);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [parsed, setParsed] = useState(null);
+  const inp = useRef(null);
+
+  const onFile = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setErr('');
+    setParsed(null);
+    setBusy(`Wczytuję ${f.name} (${(f.size / 1048576).toFixed(1)} MB)…`);
+    try {
+      const d = await parseInWorker(f);
+      if (!d.layers.length) throw new Error('W pliku nie ma elementów rysunku (sekcja ENTITIES jest pusta).');
+      setParsed(d);
+      if (d.guessedCrs && CRS_LABELS[d.guessedCrs]) setSel(d.guessedCrs);
+    } catch (ex) {
+      setErr('Nie udało się wczytać pliku: ' + ex.message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const apply = async () => {
+    if (hasRecords && sel !== crs && !confirm('Zebrane zdjęcia i notatki mają współrzędne w układzie ' + crs + '. Zmienić układ na ' + sel + '?')) return;
+    setBusy('Zapisuję rysunek na tablecie…');
+    try {
+      await onLoaded(parsed, sel);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const count = (d) => {
+    let lines = 0;
+    let texts = 0;
+    for (const l of d.layers) {
+      lines += l.ends.length;
+      texts += l.texts.length;
+    }
+    return { lines, texts };
+  };
+
+  return (
+    <div className="panel">
+      <PanelHead title="Rysunek DXF" onClose={drawing ? onClose : null} />
+      {drawing && (
+        <p className="info">
+          Wczytany: <b>{drawing.name}</b>
+          <br />
+          {fmtDate(drawing.loadedAt)} · {drawing.layers.length} warstw · układ {crs}
+        </p>
+      )}
+      {/* bez „accept” – Android często nie zna typu .dxf i wyszarza plik */}
+      <input ref={inp} type="file" hidden onChange={onFile} />
+      <button className="primary big" disabled={!!busy} onClick={() => inp.current.click()}>
+        📂 Wybierz plik DXF z tabletu
+      </button>
+      {busy && <p className="info">⏳ {busy}</p>}
+      {err && <p className="error">{err}</p>}
+      {parsed && (
+        <div className="field">
+          <p className="info">
+            <b>{parsed.name}</b>: {parsed.layers.length} warstw, {count(parsed).lines.toLocaleString('pl')} linii,{' '}
+            {count(parsed).texts.toLocaleString('pl')} napisów.
+          </p>
+          <label>Układ współrzędnych rysunku (DXF go nie zapisuje)</label>
+          <select value={sel} onChange={(e) => setSel(e.target.value)}>
+            {Object.entries(CRS_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+                {k === parsed.guessedCrs ? ' – pasuje do współrzędnych' : ''}
+              </option>
+            ))}
+          </select>
+          {parsed.guessedCrs && parsed.guessedCrs !== sel && (
+            <p className="error">Uwaga: współrzędne w pliku wyglądają na {parsed.guessedCrs}.</p>
+          )}
+          <button className="primary big" disabled={!!busy} onClick={apply}>
+            Pokaż na mapie
+          </button>
+        </div>
+      )}
+      <p className="muted small">
+        Plik jest czytany tylko na tablecie i zapamiętywany w pamięci przeglądarki – po ponownym uruchomieniu nie trzeba go wczytywać.
+        Wczytanie nowego pliku zastępuje poprzedni rysunek; zebrane zdjęcia i notatki zostają.
+      </p>
+    </div>
+  );
+}
+
+// ---------------- Warstwy ----------------
+
+export function LayersPanel({ drawing, visibility, onToggle, base, setBase, online, showRec, setShowRec, onClose }) {
+  const groups = useMemo(() => {
+    const g = {};
+    for (const l of drawing?.layers || []) (g[l.kind] ||= []).push(l);
+    return g;
+  }, [drawing]);
+  const order = ['pas', 'czasowe', 'dzialki', 'przed', 'nr_pas', 'nr_czasowe', 'nr_przed', 'jr', 'teryt', 'inne'];
+  const setGroup = (ls, v) => ls.forEach((l) => onToggle(l.name, v));
+
+  return (
+    <div className="panel">
+      <PanelHead title="Warstwy" onClose={onClose} />
+      <div className="field">
+        <label>Podkład {online ? '' : '(brak sieci – podkład niedostępny)'}</label>
+        <div className="seg">
+          {[
+            ['none', 'Bez podkładu'],
+            ['osm', 'OSM'],
+            ['orto', 'Ortofoto'],
+          ].map(([k, v]) => (
+            <button key={k} className={base === k ? 'on' : ''} onClick={() => setBase(k)}>
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label>Zebrane w terenie</label>
+        <label className="check">
+          <input type="checkbox" checked={showRec.photos} onChange={(e) => setShowRec({ ...showRec, photos: e.target.checked })} />
+          <span className="swatch dot" style={{ background: '#1565c0' }} /> Zdjęcia
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={showRec.notes} onChange={(e) => setShowRec({ ...showRec, notes: e.target.checked })} />
+          <span className="swatch dot sq" style={{ background: '#2e7d32' }} /> Notatki
+        </label>
+      </div>
+      {!drawing && <p className="muted">Brak rysunku.</p>}
+      {order
+        .filter((k) => groups[k])
+        .map((k) => {
+          const ls = groups[k];
+          const st = KIND_STYLE[k];
+          const allOn = ls.every((l) => visibility[l.name] !== false);
+          return (
+            <div className="group" key={k}>
+              <label className="check group-head">
+                <input type="checkbox" checked={allOn} onChange={(e) => setGroup(ls, e.target.checked)} />
+                <span className={`swatch ${k.startsWith('nr') || k === 'jr' || k === 'teryt' ? 'txt' : ''}`} style={{ background: st.color }} />
+                <b>{st.label}</b>
+              </label>
+              {ls.length > 1 &&
+                ls.map((l) => (
+                  <label className="check sub" key={l.name}>
+                    <input type="checkbox" checked={visibility[l.name] !== false} onChange={(e) => onToggle(l.name, e.target.checked)} />
+                    {l.norm} <small className="muted">({l.ends.length || l.texts.length})</small>
+                  </label>
+                ))}
+              {ls.length === 1 && <div className="sub muted small">{ls[0].norm}</div>}
+            </div>
+          );
+        })}
+    </div>
+  );
+}
+
+// ---------------- Wyszukiwanie ----------------
+
+export function SearchPanel({ drawing, onPick, onClose }) {
+  const [q, setQ] = useState('');
+  const res = useMemo(() => (q.trim().length >= 1 ? searchTexts(drawing, q, 60) : []), [drawing, q]);
+  const inp = useRef(null);
+  useEffect(() => inp.current?.focus(), []);
+  return (
+    <div className="panel">
+      <PanelHead title="Szukaj działki" onClose={onClose} />
+      <input
+        ref={inp}
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="numer działki, JR (np. G1009) lub TERYT"
+        onKeyDown={(e) => e.key === 'Enter' && res[0] && onPick([res[0].x, res[0].y])}
+      />
+      {!drawing && <p className="muted">Najpierw wczytaj rysunek.</p>}
+      {q && !res.length && drawing && <p className="muted">Nic nie znaleziono.</p>}
+      <ul className="results">
+        {res.map((r, i) => (
+          <li key={i}>
+            <button onClick={() => onPick([r.x, r.y])}>
+              <span className="res-text">{r.text}</span>
+              <small className="muted">
+                {KIND_LABEL[r.kind] || r.kind} · {r.layer.replace(/(_[LT]_0)+$/, '')}
+              </small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ---------------- Lista zebranych ----------------
+
+function Thumb({ id }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let u = '';
+    getPhotoBlob(id).then((b) => {
+      if (b) {
+        u = URL.createObjectURL(b);
+        setUrl(u);
+      }
+    });
+    return () => u && URL.revokeObjectURL(u);
+  }, [id]);
+  return url ? <img className="thumb" src={url} alt="" loading="lazy" /> : <div className="thumb" />;
+}
+
+export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
+  const [tab, setTab] = useState('photos');
+  const items = (tab === 'photos' ? photos : notes).slice().reverse();
+  return (
+    <div className="panel">
+      <PanelHead title="Zebrane w terenie" onClose={onClose} />
+      <div className="seg">
+        <button className={tab === 'photos' ? 'on' : ''} onClick={() => setTab('photos')}>
+          Zdjęcia ({photos.length})
+        </button>
+        <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>
+          Notatki ({notes.length})
+        </button>
+      </div>
+      {!items.length && <p className="muted">Brak wpisów.</p>}
+      <ul className="records">
+        {items.map((r) => (
+          <li key={r.id}>
+            {tab === 'photos' && (r.hasImage ? <Thumb id={r.id} /> : <div className="thumb cam">📷<small>{r.externalName}</small></div>)}
+            <div className="rec-body" onClick={() => onEdit(tab === 'photos' ? 'photo' : 'note', r)}>
+              <b>{r.label}</b> {tab === 'notes' && <span className="tag">{r.kind}</span>} <span>{r.parcel || <i className="muted">bez działki</i>}</span>
+              <div className="muted small">
+                {fmtDate(r.date)}
+                {Number.isFinite(r.heading) ? ` · ${Math.round(r.heading)}°` : ''}
+              </div>
+              {r.description && <div className="desc">{r.description}</div>}
+            </div>
+            {Number.isFinite(r.e) && (
+              <button className="icon" onClick={() => onShow(r)} title="Pokaż na mapie">
+                ⌖
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ---------------- Eksport ----------------
+
+export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose }) {
+  const [busy, setBusy] = useState('');
+  const [result, setResult] = useState(null); // {file, url}
+  const [est, setEst] = useState(null);
+  useEffect(() => {
+    storageEstimate().then(setEst);
+  }, [photos.length]);
+  useEffect(() => () => result?.url && URL.revokeObjectURL(result.url), [result]);
+
+  const build = async () => {
+    setBusy('Przygotowuję paczkę…');
+    try {
+      const { blob } = await buildExportZipBlob({
+        photos,
+        notes,
+        crs,
+        drawingName: drawing?.name || '',
+        getBytes: async (p) => {
+          const b = await getPhotoBlob(p.id);
+          return b ? new Uint8Array(await b.arrayBuffer()) : null;
+        },
+        onProgress: (d, t) => setBusy(`Pakuję zdjęcia: ${d} / ${t}`),
+      });
+      const name = exportFileName();
+      const file = new File([blob], name, { type: 'application/zip' });
+      setResult({ file, url: URL.createObjectURL(blob), name });
+    } catch (e) {
+      say('Błąd eksportu: ' + e.message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const canShare = result && navigator.canShare?.({ files: [result.file] });
+  const share = async () => {
+    try {
+      await navigator.share({ files: [result.file], title: result.name });
+    } catch (e) {
+      if (e.name !== 'AbortError') say('Nie udało się udostępnić: ' + e.message);
+    }
+  };
+
+  const withImg = photos.filter((p) => p.hasImage).length;
+  return (
+    <div className="panel">
+      <PanelHead title="Eksport do biura" onClose={onClose} />
+      <p className="info">
+        Zdjęcia: <b>{photos.length}</b> (z tabletu {withImg}, z osobnego aparatu {photos.length - withImg}) · Notatki: <b>{notes.length}</b>
+      </p>
+      <p className="muted small">
+        Paczka ZIP: <b>teren.xlsx</b> (arkusze Zdjęcia, Notatki), <b>teren.dxf</b> (R12, warstwy TEREN_ZDJECIA i TEREN_NOTATKI, do EwMapy),
+        folder <b>zdjecia/</b> z nazwami jak w Excelu oraz <b>dane.json</b> (kopia zapasowa). Współrzędne w układzie {crs}: X = północ, Y = wschód.
+      </p>
+      <button className="primary big" disabled={!!busy || !(photos.length + notes.length)} onClick={build}>
+        📦 Przygotuj paczkę ZIP
+      </button>
+      {busy && <p className="info">⏳ {busy}</p>}
+      {result && (
+        <div className="field">
+          <p className="info">
+            Gotowe: <b>{result.name}</b> ({(result.file.size / 1048576).toFixed(1)} MB)
+          </p>
+          <div className="row">
+            <a className="btn primary" href={result.url} download={result.name}>
+              ⬇ Zapisz do Pobranych
+            </a>
+            {canShare && <button onClick={share}>Udostępnij…</button>}
+          </div>
+        </div>
+      )}
+      {est && (
+        <p className="muted small">
+          Pamięć przeglądarki: zajęte {(est.usage / 1048576).toFixed(0)} MB z dostępnych ok. {(est.quota / 1073741824).toFixed(1)} GB.
+        </p>
+      )}
+      <hr />
+      <p className="muted small">Dane zostają na tablecie także po eksporcie. Gdy paczka jest już w biurze, możesz je usunąć:</p>
+      <button
+        className="danger"
+        disabled={!(photos.length + notes.length)}
+        onClick={() => {
+          if (!confirm(`Usunąć z tabletu wszystkie zdjęcia (${photos.length}) i notatki (${notes.length})? Tego nie można cofnąć.`)) return;
+          if (!confirm('Na pewno? Upewnij się, że paczka ZIP jest zapisana w biurze.')) return;
+          onClear();
+        }}
+      >
+        Usuń zebrane dane z tabletu
+      </button>
+    </div>
+  );
+}

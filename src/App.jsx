@@ -1,0 +1,371 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MapView } from './map/MapView.js';
+import { fromWgs84 } from './lib/crs.js';
+import * as store from './lib/store.js';
+import { watchGps } from './lib/sensors.js';
+import { allParcelIds } from './lib/geo.js';
+import { PhotoForm } from './components/PhotoForm.jsx';
+import { NoteForm } from './components/NoteForm.jsx';
+import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
+
+const byDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
+
+export default function App() {
+  const mapEl = useRef(null);
+  const mapRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [drawing, setDrawing] = useState(null);
+  const [crs, setCrs] = useState('EPSG:2178');
+  const [visibility, setVisibility] = useState({});
+  const [base, setBase] = useState('osm');
+  const [showRec, setShowRec] = useState({ photos: true, notes: true });
+  const [photos, setPhotos] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [panel, setPanel] = useState(null); // load | layers | search | list | export
+  const [editing, setEditing] = useState(null); // {type, rec}
+  const [picking, setPicking] = useState(false);
+  const [gpsOn, setGpsOn] = useState(false);
+  const [gpsRaw, setGpsRaw] = useState(null);
+  const [gpsErr, setGpsErr] = useState('');
+  const [toast, setToast] = useState('');
+  const [online, setOnline] = useState(navigator.onLine);
+  const [needRefresh, setNeedRefresh] = useState(null);
+  const followRef = useRef(false);
+
+  const say = useCallback((msg) => {
+    setToast(msg);
+    clearTimeout(say.t);
+    say.t = setTimeout(() => setToast(''), 3500);
+  }, []);
+
+  // ---------- start: mapa + dane z IndexedDB ----------
+  useEffect(() => {
+    const mv = new MapView(mapEl.current);
+    mapRef.current = mv;
+    (async () => {
+      const [d, c, vis, b, ph, nt] = await Promise.all([
+        store.loadDrawing(),
+        store.getSetting('crs', 'EPSG:2178'),
+        store.getSetting('visibility', {}),
+        store.getSetting('base', 'osm'),
+        store.listRecords('photos'),
+        store.listRecords('notes'),
+      ]);
+      setCrs(c);
+      mv.setCrs(c);
+      setVisibility(vis);
+      setBase(b);
+      setPhotos(ph);
+      setNotes(nt);
+      if (d) {
+        setDrawing(d);
+        mv.setDrawing(d, vis);
+        mv.fitDrawing(d);
+      } else {
+        setPanel('load');
+      }
+      setReady(true);
+      store.requestPersistence();
+    })();
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    const ro = new ResizeObserver(() => mv.updateSize());
+    ro.observe(mapEl.current);
+    // Rejestracja service workera (tryb offline) – tylko w wersji zbudowanej.
+    if (import.meta.env.PROD) {
+      import('virtual:pwa-register').then(({ registerSW }) => {
+        const update = registerSW({
+          onNeedRefresh: () => setNeedRefresh(() => () => update(true)),
+          onOfflineReady: () => say('Aplikacja gotowa do pracy offline.'),
+        });
+      });
+    }
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+      ro.disconnect();
+    };
+  }, [say]);
+
+  useEffect(() => {
+    mapRef.current?.setBase(base);
+    if (ready) store.setSetting('base', base);
+  }, [base, ready]);
+
+  // ---------- etykiety Z001 / N001 jak w eksporcie ----------
+  const labeled = useMemo(() => {
+    const p = [...photos].sort(byDate).map((r, i) => ({ ...r, label: 'Z' + String(i + 1).padStart(3, '0') }));
+    const n = [...notes].sort(byDate).map((r, i) => ({ ...r, label: 'N' + String(i + 1).padStart(3, '0') }));
+    return { photos: p, notes: n };
+  }, [photos, notes]);
+
+  useEffect(() => {
+    mapRef.current?.setRecords(labeled.photos, labeled.notes, showRec);
+  }, [labeled, showRec]);
+
+  const parcelIds = useMemo(() => allParcelIds(drawing), [drawing]);
+
+  // ---------- GPS ----------
+  useEffect(() => {
+    if (!gpsOn) return undefined;
+    setGpsErr('');
+    return watchGps(
+      (p) => {
+        setGpsErr('');
+        setGpsRaw(p);
+      },
+      (m) => setGpsErr(m),
+    );
+  }, [gpsOn]);
+
+  const gps = useMemo(() => {
+    if (!gpsRaw) return null;
+    const [e, n] = fromWgs84(crs, gpsRaw.lon, gpsRaw.lat);
+    return { ...gpsRaw, e, n };
+  }, [gpsRaw, crs]);
+
+  useEffect(() => {
+    mapRef.current?.setGps(gps);
+    if (gps && followRef.current) {
+      followRef.current = false;
+      mapRef.current.zoomTo([gps.e, gps.n], 0.5);
+    }
+  }, [gps]);
+
+  const toMe = () => {
+    if (!gpsOn) {
+      followRef.current = true;
+      setGpsOn(true);
+      say('Szukam pozycji GPS…');
+    } else if (gps) {
+      mapRef.current.zoomTo([gps.e, gps.n], 1);
+    } else {
+      followRef.current = true;
+      say('Czekam na pozycję GPS…');
+    }
+  };
+
+  // ---------- rysunek ----------
+  const onDrawingLoaded = async (d, newCrs) => {
+    const vis = {};
+    setDrawing(d);
+    setVisibility(vis);
+    if (newCrs !== crs) {
+      setCrs(newCrs);
+      mapRef.current.setCrs(newCrs);
+      await store.setSetting('crs', newCrs);
+    }
+    mapRef.current.setDrawing(d, vis);
+    mapRef.current.fitDrawing(d);
+    mapRef.current.setRecords(labeled.photos, labeled.notes, showRec);
+    await store.saveDrawing(d);
+    await store.setSetting('visibility', vis);
+    setPanel(null);
+    say(`Wczytano ${d.name}: ${d.layers.length} warstw.`);
+  };
+
+  const toggleLayer = (name, v) => {
+    const next = { ...visibility, [name]: v };
+    setVisibility(next);
+    mapRef.current.setLayerVisible(name, v);
+    store.setSetting('visibility', next);
+  };
+
+  // ---------- wskazywanie punktu na mapie ----------
+  const requestPick = useCallback((cb) => {
+    setPicking(true);
+    mapRef.current.setPickMode((coord) => {
+      mapRef.current.setPickMode(null);
+      setPicking(false);
+      cb(coord);
+    });
+  }, []);
+  const cancelPick = () => {
+    mapRef.current.setPickMode(null);
+    setPicking(false);
+  };
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+    mapRef.current.onSelect = (sel) => {
+      if (editing || picking) return;
+      const rec = (sel.type === 'photo' ? photos : notes).find((r) => r.id === sel.id);
+      if (rec) {
+        setPanel(null);
+        setEditing({ type: sel.type, rec });
+      }
+    };
+  }, [photos, notes, editing, picking]);
+
+  // ---------- zapis rekordów ----------
+  const savePhoto = async (rec, blob) => {
+    const saved = await store.savePhoto(rec, blob);
+    setPhotos((ps) => [...ps.filter((p) => p.id !== saved.id), saved]);
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say('Zapisano zdjęcie.');
+  };
+  const removePhoto = async (id) => {
+    await store.deletePhoto(id);
+    setPhotos((ps) => ps.filter((p) => p.id !== id));
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say('Usunięto zdjęcie.');
+  };
+  const saveNote = async (rec) => {
+    await store.saveNote(rec);
+    setNotes((ns) => [...ns.filter((n) => n.id !== rec.id), rec]);
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say('Zapisano notatkę.');
+  };
+  const removeNote = async (id) => {
+    await store.deleteNote(id);
+    setNotes((ns) => ns.filter((n) => n.id !== id));
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say('Usunięto notatkę.');
+  };
+  const clearAll = async () => {
+    await store.clearCollected();
+    setPhotos([]);
+    setNotes([]);
+    say('Usunięto wszystkie zdjęcia i notatki z tabletu.');
+  };
+
+  const openPanel = (p) => {
+    if (editing) return;
+    setPanel((cur) => (cur === p ? null : p));
+  };
+  const startNew = (type) => {
+    setPanel(null);
+    setEditing({ type, rec: null });
+  };
+  const closeForm = () => {
+    setEditing(null);
+    mapRef.current.setMark(null);
+  };
+
+  const showOnMap = (coord) => {
+    mapRef.current.setMark(coord);
+    mapRef.current.zoomTo(coord, 0.3);
+  };
+
+  const sidebarOpen = !!(panel || editing) && !picking;
+  const formProps = {
+    drawing,
+    crs,
+    gps,
+    gpsOn,
+    startGps: () => setGpsOn(true),
+    parcelIds,
+    requestPick,
+    setDraftMark: (c) => mapRef.current?.setMark(c, 'draft'),
+    mapCenter: () => mapRef.current?.center(),
+    onCancel: closeForm,
+    say,
+  };
+
+  return (
+    <div className={`app ${sidebarOpen ? 'with-side' : ''}`}>
+      <header className="toolbar">
+        <div className="brand">Teren ZRID</div>
+        <button className={panel === 'load' ? 'on' : ''} onClick={() => openPanel('load')}>📂 Rysunek</button>
+        <button className={panel === 'layers' ? 'on' : ''} onClick={() => openPanel('layers')}>🗂 Warstwy</button>
+        <button className={panel === 'search' ? 'on' : ''} onClick={() => openPanel('search')}>🔍 Szukaj</button>
+        <span className="sep" />
+        <button className="primary" onClick={() => !editing && startNew('photo')}>📷 Zdjęcie</button>
+        <button className="primary green" onClick={() => !editing && startNew('note')}>📝 Notatka</button>
+        <span className="sep" />
+        <button className={panel === 'list' ? 'on' : ''} onClick={() => openPanel('list')}>
+          📋 Zebrane <span className="badge">{photos.length + notes.length}</span>
+        </button>
+        <button className={panel === 'export' ? 'on' : ''} onClick={() => openPanel('export')}>📦 Eksport</button>
+      </header>
+
+      <main className="body">
+        <div className="map" ref={mapEl} />
+
+        <div className="map-buttons">
+          <button className={`round ${gpsOn ? 'on' : ''}`} onClick={toMe} title="Do mnie">
+            ◎
+          </button>
+          <button className="round" onClick={() => mapRef.current?.fitDrawing(drawing)} title="Cały rysunek">
+            ⤢
+          </button>
+        </div>
+
+        <div className="status">
+          {!online && <span className="pill warn">offline – bez podkładu</span>}
+          {gpsOn && gps && (
+            <span className="pill">
+              GPS ±{gps.accuracy < 10 ? gps.accuracy.toFixed(1) : Math.round(gps.accuracy)} m · X {gps.n.toFixed(1)} Y {gps.e.toFixed(1)}
+            </span>
+          )}
+          {gpsOn && !gps && !gpsErr && <span className="pill">GPS: szukam…</span>}
+          {gpsErr && <span className="pill warn">{gpsErr}</span>}
+          {!drawing && ready && <span className="pill warn">Brak rysunku – wczytaj DXF</span>}
+        </div>
+
+        {picking && (
+          <div className="pick-bar">
+            Dotknij mapy, aby wskazać punkt
+            <button onClick={cancelPick}>Anuluj</button>
+          </div>
+        )}
+
+        {needRefresh && (
+          <div className="update-bar">
+            Jest nowa wersja aplikacji.
+            <button onClick={() => needRefresh()}>Odśwież</button>
+          </div>
+        )}
+
+        {toast && <div className="toast">{toast}</div>}
+
+        <aside className="side" style={{ display: sidebarOpen ? undefined : 'none' }}>
+          {editing?.type === 'photo' && (
+            <PhotoForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={savePhoto} onDelete={removePhoto} {...formProps} />
+          )}
+          {editing?.type === 'note' && (
+            <NoteForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={saveNote} onDelete={removeNote} {...formProps} />
+          )}
+          {!editing && panel === 'load' && (
+            <LoadPanel drawing={drawing} crs={crs} hasRecords={photos.length + notes.length > 0} onLoaded={onDrawingLoaded} onClose={() => setPanel(null)} />
+          )}
+          {!editing && panel === 'layers' && (
+            <LayersPanel
+              drawing={drawing}
+              visibility={visibility}
+              onToggle={toggleLayer}
+              base={base}
+              setBase={setBase}
+              online={online}
+              showRec={showRec}
+              setShowRec={setShowRec}
+              onClose={() => setPanel(null)}
+            />
+          )}
+          {!editing && panel === 'search' && <SearchPanel drawing={drawing} onPick={showOnMap} onClose={() => setPanel(null)} />}
+          {!editing && panel === 'list' && (
+            <ListPanel
+              photos={labeled.photos}
+              notes={labeled.notes}
+              onShow={(r) => showOnMap([r.e, r.n])}
+              onEdit={(type, r) => {
+                setPanel(null);
+                setEditing({ type, rec: photos.find((p) => p.id === r.id) || notes.find((n) => n.id === r.id) });
+              }}
+              onClose={() => setPanel(null)}
+            />
+          )}
+          {!editing && panel === 'export' && (
+            <ExportPanel photos={photos} notes={notes} crs={crs} drawing={drawing} onClear={clearAll} say={say} onClose={() => setPanel(null)} />
+          )}
+        </aside>
+      </main>
+    </div>
+  );
+}

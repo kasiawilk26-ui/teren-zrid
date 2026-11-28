@@ -1,0 +1,300 @@
+// Mapa OpenLayers w układzie rysunku (PL-2000/7 lub PL-1992). Podkład OSM jest
+// reprojekcjonowany „w locie”; rysunek DXF zostaje w swoich współrzędnych.
+import 'ol/ol.css';
+import Map from 'ol/Map.js';
+import View from 'ol/View.js';
+import Feature from 'ol/Feature.js';
+import TileLayer from 'ol/layer/Tile.js';
+import ImageLayer from 'ol/layer/Image.js';
+import VectorLayer from 'ol/layer/Vector.js';
+import VectorImageLayer from 'ol/layer/VectorImage.js';
+import VectorSource from 'ol/source/Vector.js';
+import OSM from 'ol/source/OSM.js';
+import ImageWMS from 'ol/source/ImageWMS.js';
+import { MultiLineString, MultiPoint, Point, Circle as CircleGeom } from 'ol/geom.js';
+import { Style, Stroke, Fill, Text, Circle as CircleStyle, RegularShape } from 'ol/style.js';
+import { register } from 'ol/proj/proj4.js';
+import { get as getProjection } from 'ol/proj.js';
+import { defaults as defaultControls, ScaleLine } from 'ol/control.js';
+import { proj4, CRS_EXTENTS } from '../lib/crs.js';
+import { KIND_STYLE } from '../lib/drawing.js';
+
+register(proj4);
+for (const [code, ext] of Object.entries(CRS_EXTENTS)) getProjection(code)?.setExtent(ext);
+
+const H_ALIGN = ['left', 'center', 'right'];
+const V_ALIGN = ['alphabetic', 'bottom', 'middle', 'top'];
+
+export class MapView {
+  constructor(target) {
+    this.crs = 'EPSG:2178';
+    this.drawingLayers = new globalThis.Map(); // nazwa warstwy DXF → [warstwa linii, warstwa napisów]
+    this.onPick = null;
+    this.onSelect = null;
+    this.onMoveEnd = null;
+
+    this.osm = new TileLayer({ source: new OSM(), visible: false, zIndex: 0, className: 'ol-layer base-osm' });
+    this.orto = new ImageLayer({
+      visible: false,
+      zIndex: 0,
+      source: new ImageWMS({
+        url: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution',
+        params: { LAYERS: 'Raster', VERSION: '1.1.1', FORMAT: 'image/jpeg' },
+        ratio: 1.2,
+      }),
+    });
+
+    this.recordSource = new VectorSource();
+    this.recordLayer = new VectorLayer({ source: this.recordSource, zIndex: 50, style: (f, res) => this.recordStyle(f, res) });
+    this.gpsSource = new VectorSource();
+    this.gpsLayer = new VectorLayer({ source: this.gpsSource, zIndex: 60 });
+    this.markSource = new VectorSource();
+    this.markLayer = new VectorLayer({ source: this.markSource, zIndex: 55 });
+
+    this.map = new Map({
+      target,
+      layers: [this.osm, this.orto, this.recordLayer, this.markLayer, this.gpsLayer],
+      controls: defaultControls({ zoom: false, rotate: false, attributionOptions: { collapsible: true } }).extend([
+        new ScaleLine({ units: 'metric' }),
+      ]),
+      view: this.makeView(),
+      moveTolerance: 6,
+    });
+
+    this.map.on('singleclick', (ev) => {
+      if (this.onPick) {
+        const cb = this.onPick;
+        cb(ev.coordinate);
+        return;
+      }
+      const f = this.map.forEachFeatureAtPixel(ev.pixel, (ft) => ft, {
+        layerFilter: (l) => l === this.recordLayer,
+        hitTolerance: 10,
+      });
+      if (f && this.onSelect) this.onSelect(f.get('rec'));
+    });
+    this.map.on('moveend', () => this.onMoveEnd?.(this.map.getView().getCenter(), this.map.getView().getResolution()));
+  }
+
+  makeView(center, resolution) {
+    const ext = CRS_EXTENTS[this.crs];
+    return new View({
+      projection: this.crs,
+      center: center || [(ext[0] + ext[2]) / 2, (ext[1] + ext[3]) / 2],
+      resolution: resolution || 200,
+      maxResolution: 2000,
+      minResolution: 0.01,
+      constrainResolution: false,
+    });
+  }
+
+  setCrs(crs) {
+    if (crs === this.crs) return;
+    this.crs = crs;
+    this.map.setView(this.makeView());
+  }
+
+  setBase(base) {
+    this.osm.setVisible(base === 'osm');
+    this.orto.setVisible(base === 'orto');
+    this.map.getTargetElement()?.classList.toggle('no-base', base === 'none');
+  }
+
+  // ---------- rysunek DXF ----------
+
+  setDrawing(drawing, visibility = {}) {
+    for (const [lines, texts] of this.drawingLayers.values()) {
+      this.map.removeLayer(lines);
+      this.map.removeLayer(texts);
+    }
+    this.drawingLayers.clear();
+    if (!drawing) return;
+    const zOrder = { przed: 10, dzialki: 11, inne: 12, czasowe: 13, pas: 14 };
+    for (const l of drawing.layers) {
+      const st = KIND_STYLE[l.kind] || KIND_STYLE.inne;
+      const vis = visibility[l.name] !== false;
+
+      const lineSrc = new VectorSource();
+      if (l.ends.length) {
+        const geom = new MultiLineString(Array.from(l.flat), 'XY', Array.from(l.ends));
+        lineSrc.addFeature(new Feature(geom));
+      }
+      if (l.points.length) lineSrc.addFeature(new Feature(new MultiPoint(Array.from(l.points), 'XY')));
+      const lineStyle = new Style({
+        stroke: new Stroke({ color: st.color, width: st.width || 1, lineDash: st.dash }),
+        image: new CircleStyle({ radius: 2, fill: new Fill({ color: st.color }) }),
+      });
+      const lineLayer = new VectorImageLayer({
+        source: lineSrc,
+        style: lineStyle,
+        zIndex: zOrder[l.kind] ?? 12,
+        visible: vis,
+        imageRatio: 1.5,
+      });
+
+      const textSrc = new VectorSource({
+        features: l.texts.map((t) => {
+          const f = new Feature(new Point([t.x, t.y]));
+          f.set('t', t);
+          return f;
+        }),
+      });
+      const color = (KIND_STYLE[l.kind] || KIND_STYLE.inne).color;
+      const textLayer = new VectorLayer({
+        source: textSrc,
+        zIndex: 30 + (l.kind === 'jr' ? 1 : 0),
+        visible: vis,
+        style: (f, res) => this.textStyle(f.get('t'), res, color),
+        renderBuffer: 200,
+        updateWhileInteracting: false,
+      });
+      this.map.addLayer(lineLayer);
+      this.map.addLayer(textLayer);
+      this.drawingLayers.set(l.name, [lineLayer, textLayer]);
+    }
+  }
+
+  textStyle(t, res, color) {
+    // Wysokość tekstu w DXF = wysokość wielkiej litery w metrach.
+    const px = (t.h / res) * 1.35;
+    if (px < 6) return null;
+    const size = Math.min(px, 90);
+    return new Style({
+      text: new Text({
+        text: t.text,
+        font: `${size.toFixed(1)}px Roboto, Arial, sans-serif`,
+        fill: new Fill({ color }),
+        stroke: new Stroke({ color: 'rgba(255,255,255,0.85)', width: Math.max(2, size / 7) }),
+        rotation: (-(t.rot || 0) * Math.PI) / 180,
+        textAlign: H_ALIGN[t.hAlign] || 'left',
+        textBaseline: V_ALIGN[t.vAlign] || 'alphabetic',
+        overflow: true,
+      }),
+    });
+  }
+
+  setLayerVisible(name, visible) {
+    const pair = this.drawingLayers.get(name);
+    if (pair) pair.forEach((l) => l.setVisible(visible));
+  }
+
+  fitDrawing(drawing) {
+    if (drawing?.extent) this.map.getView().fit(drawing.extent, { padding: [40, 40, 40, 40], maxZoom: 22 });
+  }
+
+  // ---------- zdjęcia i notatki ----------
+
+  setRecords(photos, notes, show = { photos: true, notes: true }) {
+    this.recordSource.clear();
+    const feats = [];
+    if (show.photos)
+      for (const p of photos) {
+        if (!Number.isFinite(p.e)) continue;
+        const f = new Feature(new Point([p.e, p.n]));
+        f.set('rec', { type: 'photo', id: p.id });
+        f.set('r', p);
+        feats.push(f);
+      }
+    if (show.notes)
+      for (const n of notes) {
+        if (!Number.isFinite(n.e)) continue;
+        const f = new Feature(new Point([n.e, n.n]));
+        f.set('rec', { type: 'note', id: n.id });
+        f.set('r', n);
+        feats.push(f);
+      }
+    this.recordSource.addFeatures(feats);
+  }
+
+  recordStyle(f, res) {
+    const r = f.get('r');
+    const isPhoto = f.get('rec').type === 'photo';
+    const color = isPhoto ? '#1565c0' : '#2e7d32';
+    const styles = [];
+    if (isPhoto && Number.isFinite(r.heading)) {
+      const a = (r.heading * Math.PI) / 180;
+      styles.push(
+        new Style({
+          image: new RegularShape({
+            points: 3,
+            radius: 9,
+            rotation: a,
+            // przesunięcie obraca się razem z kształtem → [0, 15] = 15 px w kierunku zdjęcia
+            displacement: [0, 15],
+            fill: new Fill({ color }),
+            stroke: new Stroke({ color: '#fff', width: 1.5 }),
+          }),
+        }),
+      );
+    }
+    styles.push(
+      new Style({
+        image: isPhoto
+          ? new CircleStyle({ radius: 8, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) })
+          : new RegularShape({ points: 4, radius: 10, angle: Math.PI / 4, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+        text:
+          res < 1.5
+            ? new Text({
+                text: r.label || '',
+                offsetY: -18,
+                font: 'bold 13px Roboto, Arial, sans-serif',
+                fill: new Fill({ color }),
+                stroke: new Stroke({ color: '#fff', width: 3 }),
+              })
+            : undefined,
+      }),
+    );
+    return styles;
+  }
+
+  // ---------- GPS i znaczniki ----------
+
+  setGps(pos) {
+    this.gpsSource.clear();
+    if (!pos) return;
+    const acc = new Feature(new CircleGeom([pos.e, pos.n], Math.max(pos.accuracy || 0, 0.5)));
+    acc.setStyle(new Style({ fill: new Fill({ color: 'rgba(33,150,243,0.15)' }), stroke: new Stroke({ color: 'rgba(33,150,243,0.6)', width: 1 }) }));
+    const dot = new Feature(new Point([pos.e, pos.n]));
+    dot.setStyle(
+      new Style({ image: new CircleStyle({ radius: 8, fill: new Fill({ color: '#2196f3' }), stroke: new Stroke({ color: '#fff', width: 3 }) }) }),
+    );
+    this.gpsSource.addFeatures([acc, dot]);
+  }
+
+  /** Znacznik wyniku wyszukiwania albo punktu w formularzu. */
+  setMark(coord, kind = 'search') {
+    this.markSource.clear();
+    if (!coord) return;
+    const f = new Feature(new Point(coord));
+    f.setStyle(
+      kind === 'draft'
+        ? new Style({
+            image: new RegularShape({ points: 4, radius: 14, radius2: 0, angle: 0, stroke: new Stroke({ color: '#d81b60', width: 3 }) }),
+          })
+        : new Style({ image: new CircleStyle({ radius: 18, stroke: new Stroke({ color: '#d81b60', width: 4 }) }) }),
+    );
+    this.markSource.addFeature(f);
+  }
+
+  zoomTo(coord, resolution = 0.25) {
+    const v = this.map.getView();
+    v.animate({ center: coord, resolution: Math.min(v.getResolution(), resolution), duration: 400 });
+  }
+
+  centerOn(coord) {
+    this.map.getView().animate({ center: coord, duration: 300 });
+  }
+
+  center() {
+    return this.map.getView().getCenter();
+  }
+
+  updateSize() {
+    this.map.updateSize();
+  }
+
+  setPickMode(cb) {
+    this.onPick = cb;
+    this.map.getTargetElement()?.classList.toggle('picking', !!cb);
+  }
+}
