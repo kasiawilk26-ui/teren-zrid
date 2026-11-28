@@ -493,3 +493,7 @@ hr {
 .ol-attribution {
   font-size: 11px;
 }
+.round.orto {
+  font-size: 0.9rem;
+  font-weight: 700;
+}

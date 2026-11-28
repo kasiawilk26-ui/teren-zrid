@@ -17,7 +17,9 @@ export default function App() {
   const [drawing, setDrawing] = useState(null);
   const [crs, setCrs] = useState('EPSG:2178');
   const [visibility, setVisibility] = useState({});
-  const [base, setBase] = useState('osm');
+  const [base, setBase] = useState('orto');
+  const [ortoState, setOrtoState] = useState('');
+  const lastNonOrto = useRef('osm');
   const [showRec, setShowRec] = useState({ photos: true, notes: true });
   const [photos, setPhotos] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -42,12 +44,14 @@ export default function App() {
   useEffect(() => {
     const mv = new MapView(mapEl.current);
     mapRef.current = mv;
+    if (import.meta.env.DEV) window.__mapView = mv; // tylko do diagnostyki w trybie deweloperskim
+    mv.onOrtoState(setOrtoState);
     (async () => {
       const [d, c, vis, b, ph, nt] = await Promise.all([
         store.loadDrawing(),
         store.getSetting('crs', 'EPSG:2178'),
         store.getSetting('visibility', {}),
-        store.getSetting('base', 'osm'),
+        store.getSetting('base', 'orto'),
         store.listRecords('photos'),
         store.listRecords('notes'),
       ]);
@@ -91,8 +95,14 @@ export default function App() {
 
   useEffect(() => {
     mapRef.current?.setBase(base);
+    if (base !== 'orto') {
+      lastNonOrto.current = base;
+      setOrtoState('');
+    }
     if (ready) store.setSetting('base', base);
   }, [base, ready]);
+
+  const toggleOrto = () => setBase((b) => (b === 'orto' ? (lastNonOrto.current === 'osm' ? 'osm' : 'none') : 'orto'));
 
   // ---------- etykiety Z001 / N001 jak w eksporcie ----------
   const labeled = useMemo(() => {
@@ -295,10 +305,15 @@ export default function App() {
           <button className="round" onClick={() => mapRef.current?.fitDrawing(drawing)} title="Cały rysunek">
             ⤢
           </button>
+          <button className={`round orto ${base === 'orto' ? 'on' : ''}`} onClick={toggleOrto} title="Ortofotomapa wł./wył.">
+            Orto
+          </button>
         </div>
 
         <div className="status">
           {!online && <span className="pill warn">offline – bez podkładu</span>}
+          {online && base === 'orto' && ortoState === 'loading' && <span className="pill">Ładuję ortofotomapę…</span>}
+          {online && base === 'orto' && ortoState === 'error' && <span className="pill warn">Ortofotomapa niedostępna (Geoportal)</span>}
           {gpsOn && gps && (
             <span className="pill">
               GPS ±{gps.accuracy < 10 ? gps.accuracy.toFixed(1) : Math.round(gps.accuracy)} m · X {gps.n.toFixed(1)} Y {gps.e.toFixed(1)}

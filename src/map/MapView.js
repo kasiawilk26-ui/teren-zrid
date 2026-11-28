@@ -22,7 +22,10 @@ import { KIND_STYLE } from '../lib/drawing.js';
 register(proj4);
 for (const [code, ext] of Object.entries(CRS_EXTENTS)) getProjection(code)?.setExtent(ext);
 
-const H_ALIGN = ['left', 'center', 'right'];
+// Kolory linii na ortofotomapie (pas i czasowe zostają czerwony/pomarańczowy).
+const ORTO_COLORS = { dzialki: '#fff59d', przed: 'rgba(255,255,255,0.75)', inne: '#80deea' };
+
+const H_ALIGN =['left', 'center', 'right'];
 const V_ALIGN = ['alphabetic', 'bottom', 'middle', 'top'];
 
 export class MapView {
@@ -39,8 +42,11 @@ export class MapView {
       zIndex: 0,
       source: new ImageWMS({
         url: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution',
-        params: { LAYERS: 'Raster', VERSION: '1.1.1', FORMAT: 'image/jpeg' },
+        // Usługa GUGiK obsługuje EPSG:2176–2180 bezpośrednio – bez reprojekcji.
+        // WMS 1.1.1, żeby uniknąć zamiany osi (EPSG:2178 w WMS 1.3.0 ma kolejność północ, wschód).
+        params: { LAYERS: 'Raster', VERSION: '1.1.1', FORMAT: 'image/jpeg', STYLES: '' },
         ratio: 1.2,
+        attributions: 'Ortofotomapa © <a href="https://www.geoportal.gov.pl" target="_blank" rel="noopener">GUGiK</a>',
       }),
     });
 
@@ -95,9 +101,47 @@ export class MapView {
   }
 
   setBase(base) {
+    this.base = base;
     this.osm.setVisible(base === 'osm');
     this.orto.setVisible(base === 'orto');
     this.map.getTargetElement()?.classList.toggle('no-base', base === 'none');
+    this.restyleLines();
+  }
+
+  /** Na ortofotomapie szare linie działek giną – wtedy jaśniejsze kolory. */
+  lineStyleFor(kind) {
+    const st = KIND_STYLE[kind] || KIND_STYLE.inne;
+    const onOrto = this.base === 'orto';
+    const color = onOrto ? ORTO_COLORS[kind] || st.color : st.color;
+    const width = (st.width || 1) + (onOrto && (kind === 'dzialki' || kind === 'przed' || kind === 'inne') ? 0.5 : 0);
+    return new Style({
+      stroke: new Stroke({ color, width, lineDash: st.dash }),
+      image: new CircleStyle({ radius: 2, fill: new Fill({ color }) }),
+    });
+  }
+
+  restyleLines() {
+    for (const [lines] of this.drawingLayers.values()) lines.setStyle(this.lineStyleFor(lines.get('kind')));
+  }
+
+  /** cb('loading' | 'ok' | 'error') – stan wczytywania ortofotomapy. */
+  onOrtoState(cb) {
+    const src = this.orto.getSource();
+    // Liczy się tylko ostatnio zamówiony obraz – starsze OpenLayers porzuca bez zdarzenia „end”.
+    let timer = 0;
+    src.on('imageloadstart', () => {
+      cb('loading');
+      clearTimeout(timer);
+      timer = setTimeout(() => cb('ok'), 30000);
+    });
+    src.on('imageloadend', () => {
+      clearTimeout(timer);
+      cb('ok');
+    });
+    src.on('imageloaderror', () => {
+      clearTimeout(timer);
+      cb('error');
+    });
   }
 
   // ---------- rysunek DXF ----------
@@ -111,7 +155,6 @@ export class MapView {
     if (!drawing) return;
     const zOrder = { przed: 10, dzialki: 11, inne: 12, czasowe: 13, pas: 14 };
     for (const l of drawing.layers) {
-      const st = KIND_STYLE[l.kind] || KIND_STYLE.inne;
       const vis = visibility[l.name] !== false;
 
       const lineSrc = new VectorSource();
@@ -120,13 +163,10 @@ export class MapView {
         lineSrc.addFeature(new Feature(geom));
       }
       if (l.points.length) lineSrc.addFeature(new Feature(new MultiPoint(Array.from(l.points), 'XY')));
-      const lineStyle = new Style({
-        stroke: new Stroke({ color: st.color, width: st.width || 1, lineDash: st.dash }),
-        image: new CircleStyle({ radius: 2, fill: new Fill({ color: st.color }) }),
-      });
       const lineLayer = new VectorImageLayer({
+        properties: { kind: l.kind },
         source: lineSrc,
-        style: lineStyle,
+        style: this.lineStyleFor(l.kind),
         zIndex: zOrder[l.kind] ?? 12,
         visible: vis,
         imageRatio: 1.5,

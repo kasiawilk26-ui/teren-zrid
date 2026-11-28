@@ -10,7 +10,9 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   (domyślnie PL-2000/7, EPSG:2178, lub PL-1992, EPSG:2180). Aplikacja podpowiada układ na podstawie współrzędnych.
   Kolory: pas drogowy na czerwono, czasowe zajęcie na pomarańczowo, działki na szaro, działki przed podziałem na jasnoszaro (linią przerywaną).
   Numery działek, JR i TERYT są napisami w skali rysunku. Warstwy można włączać i wyłączać.
-  Podkład OSM albo ortofotomapa z Geoportalu działają tylko z siecią. Mapa działa też bez podkładu.
+  Podkład: domyślnie **ortofotomapa z Geoportalu (GUGiK, WMS ORTO standardowej rozdzielczości, wprost w EPSG:2178)**.
+  Przycisk **Orto** na mapie włącza ją i wyłącza; w panelu Warstwy można też wybrać OSM albo brak podkładu.
+  Na ortofoto linie działek są jasnożółte. Podkład działa tylko z siecią; bez sieci mapa pokazuje sam DXF.
 - **GPS**: kropka z kołem dokładności, przycisk ◎ („do mnie”). **Szukaj** po numerze działki, JR (np. `G1009`) i TERYT.
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów
