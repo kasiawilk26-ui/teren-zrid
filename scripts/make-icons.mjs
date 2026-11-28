@@ -76,4 +76,24 @@ writeFileSync(
 <circle cx="256" cy="236" r="120" fill="none" stroke="#fff" stroke-width="28"/><circle cx="256" cy="236" r="18" fill="#fff"/>
 <path d="M256 66v156M256 250v156M86 236h156M270 236h156" stroke="#fff" stroke-width="18"/></svg>`,
 );
-console.log('Ikony zapisane w public/');
+// Ikona Windows (.ico) dla skrótu na pulpicie – obrazy PNG 256/48/32 w kontenerze ICO.
+{
+  const imgs = [256, 48, 32].map((s) => ({ s, png: icon(s) }));
+  const head = Buffer.alloc(6 + 16 * imgs.length);
+  head.writeUInt16LE(0, 0);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(imgs.length, 4);
+  let off = head.length;
+  imgs.forEach(({ s, png }, i) => {
+    const o = 6 + 16 * i;
+    head[o] = s >= 256 ? 0 : s;
+    head[o + 1] = s >= 256 ? 0 : s;
+    head.writeUInt16LE(1, o + 4);
+    head.writeUInt16LE(32, o + 6);
+    head.writeUInt32LE(png.length, o + 8);
+    head.writeUInt32LE(off, o + 12);
+    off += png.length;
+  });
+  writeFileSync(new URL('./teren.ico', import.meta.url), Buffer.concat([head, ...imgs.map((x) => x.png)]));
+}
+console.log('Ikony zapisane w public/ i scripts/teren.ico');
