@@ -1,6 +1,6 @@
-// Zdjęcia z osobnego aparatu (przesłane do galerii tabletu aplikacją producenta):
-// odczyt godziny z EXIF, poprawka zegara aparatu i przypisanie do stanowisk.
-// Stanowisko = wpis zdjęcia „z osobnego aparatu” (bez pliku): punkt, kierunek, działka, opis, godzina.
+// Zdjęcia z osobnego aparatu połączonego z tabletem (aplikacja producenta przesyła je do galerii):
+// aplikacja czyta z plików TYLKO nazwę (numer zdjęcia) i godzinę z EXIF – zawartości zdjęć nie zapisuje.
+// Stanowisko = wpis zdjęcia „z osobnego aparatu”: punkt, kierunek, działka, opis, godzina.
 import exifr from 'exifr';
 
 /** 'YYYY:MM:DD HH:MM:SS' (EXIF, czas lokalny aparatu) → ms. */
@@ -139,50 +139,77 @@ export function matchPhotos(photos, stations, { offsetSec = 0, maxGapSec = 600 }
       const d = Math.abs(timeMs - s.ms);
       if (!best || d < best.d) best = { s, d };
     }
-    if (!best) return { key: p.key, stationId: null, how: 'za daleko', timeMs, diffSec: null };
+    if (!best) return { key: p.key, stationId: null, how: 'brak stanowisk', timeMs, diffSec: null };
     const diffSec = Math.round((timeMs - best.s.ms) / 1000);
     if (best.d > maxGapSec * 1000) return { key: p.key, stationId: null, how: 'za daleko', timeMs, diffSec };
     return { key: p.key, stationId: best.s.id, how: p.exifMs != null ? 'exif' : 'nazwa pliku (czas)', timeMs, diffSec };
   });
 }
 
+/** Numer zdjęcia z nazwy pliku: „DSC_0123.JPG” → „DSC_0123”. */
+export function photoNumber(fileName) {
+  return String(fileName || '').replace(/\.[A-Za-z0-9]{2,5}$/, '').trim();
+}
+
 /**
- * Z przypisań buduje rekordy zdjęć: pierwsze zdjęcie stanowiska uzupełnia jego wpis,
- * kolejne tworzą nowe wpisy z tym samym punktem, kierunkiem, działką i opisem.
- * @returns {Array<{rec:object, file:any}>}
+ * Z przypisań buduje wpisy zdjęć – tylko NUMERY (nazwy plików), bez zawartości zdjęć.
+ * Przypisanie do stanowiska: pierwszy numer uzupełnia wpis stanowiska, kolejne dostają nowe wpisy
+ * z tym samym punktem, kierunkiem, działką i opisem. Przypisanie tylko do działki: wpis w miejscu numeru działki.
+ * @param {Array<{key, stationId:string|null, parcel?:string, timeMs:number|null}>} assignments
+ * @param {Record<string,{name:string}>} files
+ * @param {Array} stations  wpisy „osobny aparat” bez pliku
+ * @param {() => string} newId
+ * @param {(parcel:string) => number[]|null} [parcelLoc]  położenie numeru działki na rysunku
+ * @returns {Array<object>} rekordy do zapisu
  */
-export function buildPhotoRecords(assignments, files, stations, newId) {
-  const byStation = new Map();
+export function buildPhotoRecords(assignments, files, stations, newId, parcelLoc = () => null) {
+  const groups = new Map();
   for (const a of assignments) {
-    if (!a.stationId) continue;
-    if (!byStation.has(a.stationId)) byStation.set(a.stationId, []);
-    byStation.get(a.stationId).push(a);
+    const parcel = (a.parcel || '').trim();
+    const k = a.stationId ? 's:' + a.stationId : parcel ? 'p:' + parcel : null;
+    if (!k) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ ...a, parcel });
   }
+  const now = new Date().toISOString();
   const out = [];
-  for (const [sid, list] of byStation) {
-    const s = stations.find((x) => x.id === sid);
-    if (!s) continue;
+  for (const [k, list] of groups) {
     list.sort((a, b) => (a.timeMs ?? 0) - (b.timeMs ?? 0) || String(files[a.key].name).localeCompare(String(files[b.key].name)));
-    list.forEach((a, i) => {
+    const s = k.startsWith('s:') ? stations.find((x) => x.id === k.slice(2)) : null;
+    if (k.startsWith('s:') && !s) continue;
+    // Stanowisko z już wpisanym numerem zachowuje go – wtedy wszystkie numery idą do nowych wpisów.
+    let reuseStation = !!s && !s.externalName;
+    for (const a of list) {
       const f = files[a.key];
-      const date = a.timeMs != null ? new Date(a.timeMs).toISOString() : s.date;
-      out.push({
-        rec: {
-          ...s,
-          id: i === 0 ? s.id : newId(),
-          stationId: s.id,
-          date,
-          stationDate: s.stationDate || s.date,
-          hasImage: true,
-          fileName: f.name,
-          originalName: f.name,
-          mime: f.type || 'image/jpeg',
-          externalName: s.externalName || '',
-          updated: new Date().toISOString(),
-        },
-        file: f,
-      });
-    });
+      const date = a.timeMs != null ? new Date(a.timeMs).toISOString() : s ? s.date : now;
+      const common = {
+        date,
+        hasImage: false,
+        externalName: photoNumber(f.name),
+        originalName: f.name,
+        fileName: '',
+        mime: '',
+        updated: now,
+      };
+      if (s) {
+        const id = reuseStation ? s.id : newId();
+        reuseStation = false;
+        out.push({ ...s, ...common, id, stationId: s.id, stationDate: s.stationDate || s.date, parcel: a.parcel || s.parcel || '' });
+      } else {
+        const loc = parcelLoc(a.parcel);
+        out.push({
+          ...common,
+          id: newId(),
+          parcel: a.parcel,
+          e: loc ? loc[0] : null,
+          n: loc ? loc[1] : null,
+          posSource: loc ? 'dzialka' : '',
+          accuracy: null,
+          heading: null,
+          description: '',
+        });
+      }
+    }
   }
   return out;
 }

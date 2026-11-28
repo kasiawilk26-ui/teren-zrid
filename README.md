@@ -17,19 +17,22 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów
   (pierwszeństwo ma TERYT) i można ją zmienić. Na koniec opis i data.
-- **Zdjęcia z osobnego aparatu (Wi-Fi/BT)**. Aplikacja producenta aparatu (Camera Connect, SnapBridge itp.) przesyła zdjęcia do galerii tabletu.
-  Aplikacja terenowa nie łączy się z aparatem bezpośrednio. Przebieg pracy:
-  1. Na początku sesji wybierz **📥 Z aparatu**, potem **🕒 Pokaż zegar** i zrób aparatem zdjęcie ekranu tabletu.
-  2. Przy każdym ujęciu wybierz 📷 Zdjęcie, potem **Osobny aparat**. W ten sposób zapisujesz **stanowisko**: punkt, kierunek, działkę, opis i godzinę.
+- **Numery zdjęć z osobnego aparatu (Wi-Fi/BT)**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
+  Aparat połączony z tabletem przesyła zdjęcia do galerii aplikacją producenta (Camera Connect, SnapBridge itp.).
+  Aplikacja terenowa odczytuje z nich nazwę pliku i godzinę (EXIF), nic nie kopiuje i nie łączy się z aparatem bezpośrednio. Przebieg pracy:
+  1. Na początku sesji wybierz **🔢 Numery z aparatu**, potem **🕒 Pokaż zegar** i zrób aparatem zdjęcie ekranu tabletu.
+  2. Przy ujęciach wybierz 📷 Zdjęcie, potem **Osobny aparat**. W ten sposób zapisujesz **stanowisko**: punkt, kierunek, działkę, opis i godzinę.
      Numer zdjęcia jest opcjonalny.
-  3. Po przesłaniu zdjęć wybierz **📥 Z aparatu**, potem *Wybierz zdjęcia z galerii* (można wybrać wiele).
-     Program czyta godzinę z EXIF (DateTimeOriginal) i przypisuje każde zdjęcie do najbliższego w czasie stanowiska.
-     Domyślny limit to 10 minut.
+  3. Wybierz **🔢 Numery z aparatu**, potem *Odczytaj numery zdjęć z galerii* (można zaznaczyć wiele).
+     Każdy numer jest przypisany do najbliższego w czasie stanowiska. Domyślny limit to 10 minut.
+     Każdy numer możesz też przypisać **od razu do działki** albo zmienić przypisanie ręcznie.
+     Numery już zapisane w aplikacji są oznaczone i nie są przypisywane drugi raz.
   4. Zdjęcie zegara oznacz przyciskiem 🕒 i potwierdź godzinę widoczną na zdjęciu. Program wtedy sam poprawi przesunięcie zegara aparatu.
      Przesunięcie możesz też wpisać ręcznie, np. `-1:05`.
-  5. Gdy zdjęcie nie ma godziny w EXIF, program przypisuje je po numerze wpisanym przy stanowisku (np. `42` pasuje do `DSC_0042.JPG`)
-     albo po dacie w nazwie pliku (`IMG_20261128_101530.jpg`). Każde przypisanie możesz zmienić na liście.
-  6. Gdy stanowisko ma kilka zdjęć, każde dostaje osobny wiersz z tymi samymi danymi. W Excelu kolumna *Plik z aparatu* podaje oryginalną nazwę.
+  5. Gdy zdjęcie nie ma godziny w EXIF, program przypisuje je po numerze wpisanym przy stanowisku (np. `42` pasuje do `DSC_0042`)
+     albo po dacie w nazwie pliku. Pozostałe przypisujesz ręcznie.
+  6. Każdy numer to osobny wiersz w Excelu i w DXF, z punktem, kierunkiem, działką i opisem stanowiska.
+     Numer przypisany tylko do działki trafia w miejsce numeru działki na rysunku. Pliki zdjęć zostają w aparacie i w galerii, a do ZIP nie trafiają.
 - **Notatka / oględziny**: rodzaj (ogrodzenie, drzewa, budynek, uprawy, inne), opis, data.
   Przypinasz ją do punktu albo tylko do działki. W drugim przypadku trafia w miejsce numeru działki.
 - **Eksport**: plik `teren_RRRR-MM-DD_GGMM.zip` z zawartością:

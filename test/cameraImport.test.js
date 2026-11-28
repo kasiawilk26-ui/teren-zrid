@@ -92,19 +92,42 @@ describe('przypisanie do stanowisk', () => {
     expect(nameMatches('DSC_0042.JPG', '')).toBe(false);
   });
 
-  it('rekordy: pierwsze zdjęcie uzupełnia stanowisko, kolejne dostają nowe wpisy', () => {
+  it('rekordy: same numery; pierwszy uzupełnia stanowisko, kolejne dostają nowe wpisy', () => {
     const st = [{ id: 's1', date: '2026-11-28T09:00:00.000Z', e: 1, n: 2, heading: 90, parcel: '10/1', description: 'brama', hasImage: false }];
-    const files = { x: { name: 'B.JPG', type: 'image/jpeg' }, y: { name: 'A.JPG', type: 'image/jpeg' } };
+    const files = { x: { name: 'DSC_0124.JPG' }, y: { name: 'DSC_0123.JPG' } };
     const asg = [
       { key: 'x', stationId: 's1', timeMs: Date.parse('2026-11-28T09:01:00Z') },
       { key: 'y', stationId: 's1', timeMs: Date.parse('2026-11-28T09:00:30Z') },
     ];
     let n = 0;
     const out = buildPhotoRecords(asg, files, st, () => 'new' + ++n);
-    expect(out.map((o) => [o.rec.id, o.file.name, o.rec.date])).toEqual([
-      ['s1', 'A.JPG', '2026-11-28T09:00:30.000Z'],
-      ['new1', 'B.JPG', '2026-11-28T09:01:00.000Z'],
+    expect(out.map((r) => [r.id, r.externalName, r.date])).toEqual([
+      ['s1', 'DSC_0123', '2026-11-28T09:00:30.000Z'],
+      ['new1', 'DSC_0124', '2026-11-28T09:01:00.000Z'],
     ]);
-    expect(out[1].rec).toMatchObject({ e: 1, n: 2, heading: 90, parcel: '10/1', description: 'brama', hasImage: true, stationId: 's1', originalName: 'B.JPG' });
+    expect(out[1]).toMatchObject({ e: 1, n: 2, heading: 90, parcel: '10/1', description: 'brama', hasImage: false, stationId: 's1', originalName: 'DSC_0124.JPG' });
+    expect(out.every((r) => !r.hasImage && !r.fileName)).toBe(true);
+  });
+
+  it('rekordy: przypisanie tylko do działki (w miejscu numeru) i zmiana działki na wierszu', () => {
+    const st = [{ id: 's1', date: '2026-11-28T09:00:00.000Z', e: 1, n: 2, parcel: '10/1', externalName: 'DSC_0001', hasImage: false }];
+    const files = { a: { name: 'DSC_0200.JPG' }, b: { name: 'DSC_0201.JPG' } };
+    let n = 0;
+    const out = buildPhotoRecords(
+      [
+        { key: 'a', stationId: null, parcel: '428/5', timeMs: null },
+        { key: 'b', stationId: 's1', parcel: '10/2', timeMs: null },
+      ],
+      files,
+      st,
+      () => 'id' + ++n,
+      (p) => (p === '428/5' ? [100, 200] : null),
+    );
+    const a = out.find((r) => r.externalName === 'DSC_0200');
+    expect(a).toMatchObject({ parcel: '428/5', e: 100, n: 200, posSource: 'dzialka', hasImage: false });
+    // stanowisko ma już numer DSC_0001 → nowy wpis, a nie nadpisanie
+    const b = out.find((r) => r.externalName === 'DSC_0201');
+    expect(b).toMatchObject({ stationId: 's1', parcel: '10/2', e: 1, n: 2 });
+    expect(b.id).not.toBe('s1');
   });
 });

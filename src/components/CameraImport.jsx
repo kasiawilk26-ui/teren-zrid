@@ -7,7 +7,9 @@ import {
   parseOffset,
   formatOffset,
   offsetFromClockPhoto,
+  photoNumber,
 } from '../lib/cameraImport.js';
+import { parcelLocation } from '../lib/geo.js';
 import { getSetting, setSetting, newId } from '../lib/store.js';
 
 const hhmmss = (ms) => {
@@ -34,11 +36,25 @@ export function ClockOverlay({ onClose }) {
   );
 }
 
-export function CameraImportPanel({ photos, labels, onImported, say, onClose }) {
+const baseName = (n) =>
+  String(n || '')
+    .replace(/\.[A-Za-z0-9]{2,5}$/, '')
+    .trim()
+    .toLowerCase();
+
+/** Stanowiska do dopasowania: wpisy „osobny aparat” bez pliku, bez kopii utworzonych przy przypisaniu. */
+export function stationRecords(photos) {
+  return photos
+    .filter((p) => !p.hasImage && (p.stationId ? p.stationId === p.id : !p.originalName))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
+export function CameraImportPanel({ photos, labels, drawing, parcelIds, onImported, say, onClose }) {
   const [offsetText, setOffsetText] = useState('0');
   const [gapMin, setGapMin] = useState('10');
-  const [items, setItems] = useState([]); // {key, name, file, exifMs, url}
-  const [manual, setManual] = useState({}); // key → stationId | '' (pomiń)
+  const [items, setItems] = useState([]); // {key, name, exifMs, known}
+  const [manual, setManual] = useState({}); // key → stationId | '' (bez stanowiska)
+  const [manualParcel, setManualParcel] = useState({}); // key → działka wpisana ręcznie
   const [clockKeys, setClockKeys] = useState(new Set());
   const [busy, setBusy] = useState('');
   const [showClock, setShowClock] = useState(false);
@@ -48,34 +64,51 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
     getSetting('cameraOffset', '0').then(setOffsetText);
     getSetting('cameraGapMin', '10').then(setGapMin);
   }, []);
-  useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), [items]);
 
   const offsetSec = parseOffset(offsetText);
-  const stations = useMemo(() => photos.filter((p) => !p.hasImage).sort((a, b) => String(a.date).localeCompare(String(b.date))), [photos]);
+  const stations = useMemo(() => stationRecords(photos), [photos]);
+  const knownNames = useMemo(() => {
+    const s = new Set();
+    for (const p of photos) if (p.originalName) s.add(baseName(p.originalName));
+    return s;
+  }, [photos]);
 
   const auto = useMemo(() => {
-    const list = items.filter((i) => !clockKeys.has(i.key));
+    const list = items.filter((i) => !clockKeys.has(i.key) && !i.known);
     const res = matchPhotos(list, stations, { offsetSec: offsetSec ?? 0, maxGapSec: (parseFloat(gapMin) || 10) * 60 });
     return Object.fromEntries(res.map((r) => [r.key, r]));
   }, [items, stations, offsetSec, gapMin, clockKeys]);
 
-  const finalStation = (key) => (key in manual ? manual[key] || null : auto[key]?.stationId || null);
-  const assignedCount = items.filter((i) => !clockKeys.has(i.key) && finalStation(i.key)).length;
+  const stationOf = (key) => (key in manual ? manual[key] || null : auto[key]?.stationId || null);
+  const parcelOf = (key) => {
+    if (key in manualParcel) return manualParcel[key];
+    const s = stations.find((x) => x.id === stationOf(key));
+    return s?.parcel || '';
+  };
+  const active = items.filter((i) => !clockKeys.has(i.key));
+  const assignedCount = active.filter((i) => stationOf(i.key) || parcelOf(i.key).trim()).length;
 
   const onFiles = async (e) => {
     const files = [...(e.target.files || [])];
     e.target.value = '';
     if (!files.length) return;
-    setBusy(`Czytam godziny z ${files.length} zdjęć…`);
+    setBusy(`Odczytuję numery i godziny (${files.length})…`);
     const next = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      next.push({ key: `${f.name}|${f.size}|${f.lastModified}`, name: f.name, file: f, exifMs: await readExifTime(f), url: URL.createObjectURL(f) });
-      if (i % 10 === 9) setBusy(`Czytam godziny: ${i + 1} / ${files.length}`);
+      // Z pliku czytamy tylko nazwę i nagłówek EXIF (godzinę). Zdjęcie nie jest kopiowane ani zapisywane.
+      next.push({
+        key: `${f.name}|${f.size}|${f.lastModified}`,
+        name: f.name,
+        exifMs: await readExifTime(f),
+        known: knownNames.has(baseName(f.name)),
+      });
+      if (i % 10 === 9) setBusy(`Odczytuję: ${i + 1} / ${files.length}`);
     }
-    next.sort((a, b) => (a.exifMs ?? Infinity) - (b.exifMs ?? Infinity) || a.name.localeCompare(b.name));
+    next.sort((a, b) => (a.exifMs ?? Infinity) - (b.exifMs ?? Infinity) || a.name.localeCompare(b.name, 'pl', { numeric: true }));
     setItems(next);
     setManual({});
+    setManualParcel({});
     setClockKeys(new Set());
     setBusy('');
   };
@@ -97,19 +130,19 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
   };
 
   const save = async () => {
-    const assignments = items
-      .filter((i) => !clockKeys.has(i.key))
-      .map((i) => ({ key: i.key, stationId: finalStation(i.key), timeMs: auto[i.key]?.timeMs ?? null }))
-      .filter((a) => a.stationId);
-    if (!assignments.length) return say('Żadne zdjęcie nie jest przypisane do stanowiska.');
-    setBusy('Zapisuję zdjęcia na tablecie…');
+    const assignments = active
+      .map((i) => ({ key: i.key, stationId: stationOf(i.key), parcel: parcelOf(i.key), timeMs: auto[i.key]?.timeMs ?? null }))
+      .filter((a) => a.stationId || a.parcel.trim());
+    if (!assignments.length) return say('Przypisz numery do stanowiska albo wpisz działkę.');
+    setBusy('Zapisuję numery zdjęć…');
     try {
-      const files = Object.fromEntries(items.map((i) => [i.key, i.file]));
-      const recs = buildPhotoRecords(assignments, files, stations, newId);
+      const files = Object.fromEntries(items.map((i) => [i.key, { name: i.name }]));
+      const recs = buildPhotoRecords(assignments, files, stations, newId, (p) => parcelLocation(drawing, p));
       await onImported(recs);
-      say(`Zapisano ${recs.length} zdjęć z aparatu.`);
+      say(`Zapisano numery zdjęć: ${recs.length}.`);
       setItems([]);
       setManual({});
+      setManualParcel({});
     } catch (e) {
       say('Błąd zapisu: ' + e.message);
     } finally {
@@ -118,17 +151,20 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
   };
 
   const stationLabel = (s) =>
-    `${labels[s.id] || ''} ${hhmmss(new Date(s.date).getTime())}${s.parcel ? ' · ' + s.parcel : ''}${s.externalName ? ' · ' + s.externalName : ''}`;
+    `${labels[s.id] || ''} ${hhmmss(new Date(s.date).getTime())}${s.parcel ? ' · ' + s.parcel : ''}${
+      s.description ? ' · ' + s.description.slice(0, 25) : ''
+    }`;
 
   return (
     <div className="panel">
-      <PanelHead title="Zdjęcia z aparatu" onClose={onClose} />
+      <PanelHead title="Numery zdjęć z aparatu" onClose={onClose} />
       <p className="muted small">
-        1) W terenie przy każdym ujęciu zapisz <b>stanowisko</b>: 📷 Zdjęcie, potem <i>Osobny aparat</i> (punkt, kierunek, działka, opis, godzina).
-        2) Aplikacją aparatu prześlij zdjęcia do galerii tabletu. 3) Tutaj wybierz je z galerii. Program dopasuje każde do najbliższego w czasie stanowiska.
+        Aparat połączony z tabletem przesyła zdjęcia do galerii. Aplikacja odczytuje z nich <b>tylko numery (nazwy plików) i godzinę</b>.
+        Zdjęcia nie są kopiowane do aplikacji ani do paczki ZIP. Numer przypisujesz do <b>stanowiska</b> (📷 Zdjęcie, potem <i>Osobny aparat</i>:
+        punkt, kierunek, działka, opis) albo od razu do <b>działki</b>.
       </p>
       <p className="info">
-        Stanowiska bez zdjęcia: <b>{stations.length}</b>
+        Stanowiska: <b>{stations.length}</b>
       </p>
 
       <div className="field">
@@ -141,50 +177,84 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
           </button>
         </div>
         <small className="muted">
-          Na początku sesji pokaż zegar i zrób aparatem zdjęcie ekranu. Na liście poniżej oznacz je przyciskiem „🕒 to zegar”. Możesz też wpisać różnicę: „75”, „-1:05”, „0:02:10”.
+          Na początku sesji pokaż zegar i zrób aparatem zdjęcie ekranu. Na liście oznacz je przyciskiem 🕒. Możesz też wpisać różnicę: „75”, „-1:05”,
+          „0:02:10”.
         </small>
       </div>
       <div className="field">
         <label>Największa różnica czasu zdjęcie–stanowisko [min]</label>
-        <input className="num" inputMode="decimal" value={gapMin} onChange={(e) => (setGapMin(e.target.value), setSetting('cameraGapMin', e.target.value))} />
+        <input
+          className="num"
+          inputMode="decimal"
+          value={gapMin}
+          onChange={(e) => {
+            setGapMin(e.target.value);
+            setSetting('cameraGapMin', e.target.value);
+          }}
+        />
       </div>
 
       <input ref={inp} type="file" accept="image/*" multiple hidden onChange={onFiles} />
       <button className="primary big" disabled={!!busy} onClick={() => inp.current.click()}>
-        🖼 Wybierz zdjęcia z galerii
+        🔢 Odczytaj numery zdjęć z galerii
       </button>
       {busy && <p className="info">⏳ {busy}</p>}
+
+      <datalist id="cam-parcels">
+        {(parcelIds || []).slice(0, 5000).map((id) => (
+          <option key={id} value={id} />
+        ))}
+      </datalist>
 
       {items.length > 0 && (
         <>
           <ul className="records import">
             {items.map((it) => {
-              const a = auto[it.key];
+              const a = auto[it.key] || {
+                timeMs: it.exifMs != null ? it.exifMs - (offsetSec ?? 0) * 1000 : null,
+                how: '',
+                diffSec: null,
+              };
               const isClock = clockKeys.has(it.key);
-              const sel = it.key in manual ? manual[it.key] : a?.stationId || '';
+              const sel = stationOf(it.key) || '';
+              const parcel = parcelOf(it.key);
+              const ok = sel || parcel.trim();
+              const diff =
+                a.diffSec != null && sel
+                  ? ` · ${a.diffSec > 0 ? '+' : ''}${Math.abs(a.diffSec) < 120 ? a.diffSec + ' s' : Math.round(a.diffSec / 60) + ' min'} od stanowiska`
+                  : '';
               return (
-                <li key={it.key} className={isClock ? 'clock' : sel ? '' : 'unassigned'}>
-                  <img className="thumb" src={it.url} alt="" loading="lazy" />
+                <li key={it.key} className={isClock ? 'clock' : ok ? '' : 'unassigned'}>
                   <div className="rec-body">
-                    <b>{it.name}</b>
+                    <b className="photo-no">{photoNumber(it.name)}</b>
                     <div className="muted small">
                       {isClock
                         ? 'zdjęcie zegara – pominięte'
-                        : `${a?.timeMs != null ? hhmmss(a.timeMs) : 'brak godziny'} · ${it.key in manual ? 'ręcznie' : a?.how}${
-                            a?.diffSec != null && sel
-                              ? ` · ${a.diffSec > 0 ? '+' : ''}${Math.abs(a.diffSec) < 120 ? a.diffSec + ' s' : Math.round(a.diffSec / 60) + ' min'} od stanowiska`
-                              : ''
-                          }`}
+                        : [
+                            a.timeMs != null ? hhmmss(a.timeMs) : 'brak godziny',
+                            it.known ? 'już jest w aplikacji' : '',
+                            it.key in manual ? 'ręcznie' : a.how,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') + diff}
                     </div>
                     {!isClock && (
-                      <select value={sel} onChange={(e) => setManual({ ...manual, [it.key]: e.target.value })}>
-                        <option value="">— pomiń —</option>
-                        {stations.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {stationLabel(s)}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="assign">
+                        <select value={sel} onChange={(e) => setManual({ ...manual, [it.key]: e.target.value })}>
+                          <option value="">— bez stanowiska —</option>
+                          {stations.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {stationLabel(s)}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          list="cam-parcels"
+                          value={parcel}
+                          placeholder="działka"
+                          onChange={(e) => setManualParcel({ ...manualParcel, [it.key]: e.target.value })}
+                        />
+                      </div>
                     )}
                   </div>
                   {!isClock ? (
@@ -192,11 +262,7 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
                       🕒
                     </button>
                   ) : (
-                    <button
-                      className="icon"
-                      title="Cofnij"
-                      onClick={() => setClockKeys(new Set([...clockKeys].filter((k) => k !== it.key)))}
-                    >
+                    <button className="icon" title="Cofnij" onClick={() => setClockKeys(new Set([...clockKeys].filter((k) => k !== it.key)))}>
                       ↺
                     </button>
                   )}
@@ -205,7 +271,7 @@ export function CameraImportPanel({ photos, labels, onImported, say, onClose }) 
             })}
           </ul>
           <button className="primary big" disabled={!!busy || !assignedCount} onClick={save}>
-            Zapisz przypisane ({assignedCount} z {items.length - clockKeys.size})
+            Zapisz przypisane numery ({assignedCount} z {active.length})
           </button>
         </>
       )}

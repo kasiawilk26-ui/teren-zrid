@@ -239,9 +239,10 @@ export default function App() {
     mapRef.current.setMark(null);
     say('Usunięto notatkę.');
   };
-  const importCameraPhotos = async (items) => {
+  // Z aparatu zapisujemy tylko numery zdjęć (bez plików).
+  const importCameraPhotos = async (records) => {
     const saved = [];
-    for (const { rec, file } of items) saved.push(await store.savePhoto(rec, file));
+    for (const rec of records) saved.push(await store.savePhoto(rec, null));
     const ids = new Set(saved.map((s) => s.id));
     setPhotos((ps) => [...ps.filter((p) => !ids.has(p.id)), ...saved]);
   };
@@ -299,7 +300,7 @@ export default function App() {
         <button className={panel === 'list' ? 'on' : ''} onClick={() => openPanel('list')}>
           📋 Zebrane <span className="badge">{photos.length + notes.length}</span>
         </button>
-        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>📥 Z aparatu</button>
+        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>🔢 Numery z aparatu</button>
         <button className={panel === 'export' ? 'on' : ''} onClick={() => openPanel('export')}>📦 Eksport</button>
       </header>
 
@@ -388,6 +389,8 @@ export default function App() {
             <CameraImportPanel
               photos={photos}
               labels={Object.fromEntries(labeled.photos.map((p) => [p.id, p.label]))}
+              drawing={drawing}
+              parcelIds={parcelIds}
               onImported={importCameraPhotos}
               say={say}
               onClose={() => setPanel(null)}

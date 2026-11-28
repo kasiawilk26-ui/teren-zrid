@@ -101,7 +101,7 @@ export function photoRows(photos) {
       p.description || '',
       fmtDate(p.date),
       p.file ? `zdjecia/${p.file}` : p.cameraName,
-      p.hasImage ? (p.originalName ? 'osobny aparat' : 'tablet') : 'osobny aparat (bez pliku)',
+      p.hasImage ? (p.originalName ? 'osobny aparat (plik)' : 'tablet') : 'osobny aparat',
       POS[p.posSource] || '',
       Number.isFinite(p.accuracy) ? Math.round(p.accuracy * 10) / 10 : '',
       p.originalName || (p.hasImage ? '' : p.cameraName),

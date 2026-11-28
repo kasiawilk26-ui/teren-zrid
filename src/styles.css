@@ -531,3 +531,19 @@ hr {
   font-size: 1rem;
   opacity: 0.7;
 }
+.records.import .assign {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.records.import .assign select {
+  flex: 3;
+  margin-top: 0;
+}
+.records.import .assign input {
+  flex: 2;
+  min-height: 40px;
+}
+.photo-no {
+  font-size: 1.05rem;
+}
