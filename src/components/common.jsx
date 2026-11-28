@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { nearestParcels } from '../lib/geo.js';
+import { parcelAt } from '../lib/parcels.js';
 
 export function PanelHead({ title, onClose }) {
   return (
@@ -78,13 +79,18 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
 }
 
 /** Działka: pole z podpowiedziami (najbliższe numery) i listą wszystkich numerów. */
-export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef }) {
-  const near = useMemo(
-    () => (pos && Number.isFinite(pos.e) ? nearestParcels(drawing, pos.e, pos.n, { limit: 6 }) : []),
-    [drawing, pos],
-  );
+export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef, tappedParcel }) {
+  const hasPos = pos && Number.isFinite(pos.e);
+  // Działka (poligon), w której leży punkt – pewniejsza niż najbliższy napis.
+  const inside = useMemo(() => (hasPos ? parcelAt(drawing?.parcels, pos.e, pos.n) : null), [drawing, pos, hasPos]);
+  const near = useMemo(() => {
+    const list = hasPos ? nearestParcels(drawing, pos.e, pos.n, { limit: 6 }) : [];
+    if (!inside) return list;
+    return [{ text: inside.id, kind: 'inside', dist: 0 }, ...list.filter((p) => p.text !== inside.id)].slice(0, 6);
+  }, [drawing, pos, hasPos, inside]);
   const last = useRef(null);
-  // Automatyczna podpowiedź: najbliższy TERYT, jeśli pole jest puste lub wypełnione automatycznie.
+  // Automatyczna podpowiedź: działka pod punktem, a gdy jej brak – najbliższy TERYT
+  // (jeśli pole jest puste lub wypełnione automatycznie).
   useEffect(() => {
     if (!near.length) return;
     const key = near[0].text;
@@ -92,14 +98,21 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef 
     last.current = key;
     if (!value || autoRef.current) {
       const teryt = near.find((p) => p.kind === 'teryt' && p.dist <= near[0].dist + 15);
-      setValue((teryt || near[0]).text);
+      setValue((near[0].kind === 'inside' ? near[0] : teryt || near[0]).text);
       autoRef.current = true;
     }
   }, [near, value, setValue, autoRef]);
+  // Dotknięcie działki na mapie przy otwartym formularzu.
+  useEffect(() => {
+    if (!tappedParcel?.p) return;
+    autoRef.current = false;
+    setValue(tappedParcel.p.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tappedParcel]);
 
   return (
     <div className="field">
-      <label>Działka</label>
+      <label>Działka <small className="muted">(możesz też dotknąć działki na mapie)</small></label>
       <input
         list="parcel-ids"
         value={value}
@@ -127,7 +140,7 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef 
                 setValue(p.text);
               }}
             >
-              {p.text} <small>{KIND_LABEL[p.kind]} · {Math.round(p.dist)} m</small>
+              {p.text} <small>{p.kind === 'inside' ? 'działka pod punktem' : `${KIND_LABEL[p.kind]} · ${Math.round(p.dist)} m`}</small>
             </button>
           ))}
         </div>

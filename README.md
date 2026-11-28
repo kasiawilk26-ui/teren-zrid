@@ -13,6 +13,12 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Podkład: domyślnie **ortofotomapa z Geoportalu (GUGiK, WMS ORTO standardowej rozdzielczości, wprost w EPSG:2178)**.
   Przycisk **Orto** na mapie włącza ją i wyłącza; w panelu Warstwy można też wybrać OSM albo brak podkładu.
   Na ortofoto linie działek są jasnożółte. Podkład działa tylko z siecią; bez sieci mapa pokazuje sam DXF.
+- **Działki jako poligony** budowane tą samą metodą co w GeoZRID: obszary zamknięte przez linie warstwy `DZIALKI`
+  (a gdy jej nie ma, przez linie przed podziałem, pasa i czasowego zajęcia). Numer działki pochodzi z napisu w środku obszaru
+  (TERYT, numer, JR, numer przed podziałem). Wypełnienie: pas drogowy na czerwono, czasowe zajęcie na pomarańczowo.
+  Na S-19 powstaje 1744 działek w mniej niż 1 s. **Dotknięcie działki** podświetla ją i pokazuje kartę: TERYT, rodzaj zajęcia, numer, JR, numer przed podziałem i powierzchnię.
+  Z karty od razu otworzysz 📷 Zdjęcie albo 📝 Notatkę z wpisaną działką. Przy otwartym formularzu dotknięcie działki na mapie wpisuje jej numer.
+  Gdy punkt zdjęcia leży w działce, podpowiedź „działka pod punktem” ma pierwszeństwo przed najbliższym napisem.
 - **GPS**: kropka z kołem dokładności, przycisk ◎ („do mnie”). **Szukaj** po numerze działki, JR (np. `G1009`) i TERYT.
 - **Zdjęcie**: z aparatu tabletu albo sam numer zdjęcia z osobnego aparatu. Do tego punkt (z GPS albo wskazany na mapie)
   i kierunek (z kompasu tabletu albo wpisany ręcznie). Działka jest podpowiadana z najbliższych numerów

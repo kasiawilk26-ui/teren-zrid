@@ -557,3 +557,34 @@ hr {
 small.info {
   padding: 6px 10px;
 }
+.parcel-card {
+  position: absolute;
+  left: 80px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 2px solid #d81b60;
+  border-radius: 14px;
+  padding: 8px 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.with-side .parcel-card {
+  right: calc(var(--side) + 10px);
+}
+.parcel-info {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+}
+.tag.red {
+  background: #fde7e7;
+  color: #c62828;
+}
+.tag.orange {
+  background: #fff1e0;
+  color: #c75b00;
+}

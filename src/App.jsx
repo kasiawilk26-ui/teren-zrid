@@ -4,6 +4,7 @@ import { fromWgs84 } from './lib/crs.js';
 import * as store from './lib/store.js';
 import { watchGps } from './lib/sensors.js';
 import { allParcelIds } from './lib/geo.js';
+import { buildParcels, parcelAt } from './lib/parcels.js';
 import { PhotoForm } from './components/PhotoForm.jsx';
 import { NoteForm } from './components/NoteForm.jsx';
 import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
@@ -63,8 +64,16 @@ export default function App() {
       setPhotos(ph);
       setNotes(nt);
       if (d) {
+        // Rysunek wczytany przed dodaniem poligonów – zbuduj działki raz i zapamiętaj.
+        if (!d.parcels) {
+          const { parcels, stats } = buildParcels(d);
+          d.parcels = parcels;
+          d.parcelStats = stats;
+          store.saveDrawing(d);
+        }
         setDrawing(d);
         mv.setDrawing(d, vis);
+        mv.setParcels(d.parcels, vis.__parcels !== false);
         mv.fitDrawing(d);
       } else {
         setPanel('load');
@@ -169,19 +178,61 @@ export default function App() {
       await store.setSetting('crs', newCrs);
     }
     mapRef.current.setDrawing(d, vis);
+    mapRef.current.setParcels(d.parcels || [], true);
+    mapRef.current.highlightParcel(null);
+    setSelParcel(null);
     mapRef.current.fitDrawing(d);
     mapRef.current.setRecords(labeled.photos, labeled.notes, showRec);
     await store.saveDrawing(d);
     await store.setSetting('visibility', vis);
     setPanel(null);
-    say(`Wczytano ${d.name}: ${d.layers.length} warstw.`);
+    say(`Wczytano ${d.name}: ${d.layers.length} warstw, ${(d.parcels || []).length} działek.`);
   };
 
   const toggleLayer = (name, v) => {
     const next = { ...visibility, [name]: v };
     setVisibility(next);
-    mapRef.current.setLayerVisible(name, v);
+    if (name === '__parcels') mapRef.current.setParcelsVisible(v);
+    else mapRef.current.setLayerVisible(name, v);
     store.setSetting('visibility', next);
+  };
+
+  // ---------- działki (poligony) ----------
+  const [selParcel, setSelParcel] = useState(null);
+  const [tappedParcel, setTappedParcel] = useState(null); // {p, t} – do formularza
+  useEffect(() => {
+    if (!mapRef.current) return;
+    mapRef.current.onParcel = (p) => {
+      if (picking) return;
+      if (editing) {
+        // formularz otwarty: dotknięta działka trafia do pola „Działka”
+        if (p) {
+          mapRef.current.highlightParcel(p);
+          setTappedParcel({ p, t: Date.now() });
+        }
+        return;
+      }
+      setSelParcel(p);
+      mapRef.current.highlightParcel(p);
+    };
+  }, [editing, picking]);
+  // po zamknięciu formularza zdejmij podświetlenie działki
+  useEffect(() => {
+    if (!editing) {
+      setTappedParcel(null);
+      if (!selParcel) mapRef.current?.highlightParcel(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+  const closeParcel = () => {
+    setSelParcel(null);
+    mapRef.current.highlightParcel(null);
+  };
+  const startForParcel = (type, p) => {
+    setTappedParcel(null);
+    setPanel(null);
+    setSelParcel(null);
+    setEditing({ type, rec: null, preset: { parcel: p.id } });
   };
 
   // ---------- wskazywanie punktu na mapie ----------
@@ -267,17 +318,24 @@ export default function App() {
     setPanel((cur) => (cur === p ? null : p));
   };
   const startNew = (type) => {
+    setTappedParcel(null);
     setPanel(null);
     setEditing({ type, rec: null });
   };
   const closeForm = () => {
     setEditing(null);
     mapRef.current.setMark(null);
+    mapRef.current.highlightParcel(null);
   };
 
   const showOnMap = (coord) => {
     mapRef.current.setMark(coord);
-    mapRef.current.zoomTo(coord, 0.3);
+    const p = parcelAt(drawing?.parcels, coord[0], coord[1]);
+    mapRef.current.highlightParcel(p);
+    if (p) {
+      setSelParcel(p);
+      mapRef.current.fitParcel(p);
+    } else mapRef.current.zoomTo(coord, 0.3);
   };
 
   const sidebarOpen = !!(panel || editing) && !picking;
@@ -293,6 +351,8 @@ export default function App() {
     mapCenter: () => mapRef.current?.center(),
     onCancel: closeForm,
     say,
+    tappedParcel,
+    preset: editing?.preset,
   };
 
   return (
@@ -357,6 +417,31 @@ export default function App() {
         )}
 
         {toast && <div className="toast">{toast}</div>}
+
+        {selParcel && !editing && !picking && (
+          <div className="parcel-card">
+            <div className="parcel-info">
+              <b>{selParcel.id}</b>
+              <div className="small">
+                {selParcel.occ === 'pas' ? <span className="tag red">pas drogowy</span> : selParcel.occ === 'czasowe' ? <span className="tag orange">czasowe zajęcie</span> : null}
+                {selParcel.nr && selParcel.nr !== selParcel.id ? ` nr ${selParcel.nr}` : ''}
+                {selParcel.jr ? ` · JR ${selParcel.jr.replace(/^.*_(G\d+)$/, '$1')}` : ''}
+                {selParcel.przed ? ` · przed podziałem: ${selParcel.przed}` : ''}
+                {` · ${selParcel.area.toLocaleString('pl-PL')} m²`}
+              </div>
+              {selParcel.conflict && <div className="small error">Kilka numerów w jednym obszarze: {selParcel.conflict.join(', ')}</div>}
+            </div>
+            <button className="primary" onClick={() => startForParcel('photo', selParcel)}>
+              📷 Zdjęcie
+            </button>
+            <button className="primary green" onClick={() => startForParcel('note', selParcel)}>
+              📝 Notatka
+            </button>
+            <button className="icon" onClick={closeParcel} aria-label="Zamknij">
+              ✕
+            </button>
+          </div>
+        )}
 
         <aside className="side" style={{ display: sidebarOpen ? undefined : 'none' }}>
           {editing?.type === 'photo' && (

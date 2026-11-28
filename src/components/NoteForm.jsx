@@ -5,17 +5,17 @@ import { newId } from '../lib/store.js';
 
 export const NOTE_KINDS = ['ogrodzenie', 'drzewa', 'budynek', 'uprawy', 'inne'];
 
-export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say }) {
+export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
   const isNew = !rec;
   const [pos, setPos] = useState(() =>
     rec && Number.isFinite(rec.e) && rec.posSource !== 'dzialka' ? { e: rec.e, n: rec.n, src: rec.posSource, acc: rec.accuracy } : null,
   );
-  const [parcel, setParcel] = useState(rec?.parcel || '');
+  const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
   const [kind, setKind] = useState(rec?.kind || 'ogrodzenie');
   const [customKind, setCustomKind] = useState(rec && !NOTE_KINDS.includes(rec.kind) ? rec.kind : '');
   const [description, setDescription] = useState(rec?.description || '');
   const [date, setDate] = useState(toLocalInput(rec?.date));
-  const autoParcel = useRef(isNew);
+  const autoParcel = useRef(isNew && !preset?.parcel);
 
   const realKind = NOTE_KINDS.includes(kind) && !(kind === 'inne' && customKind.trim()) ? kind : customKind.trim() || 'inne';
 
@@ -70,7 +70,7 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
         optional
       />
 
-      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} />
+      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} />
       <small className="muted">Bez punktu notatka trafi w miejsce numeru działki na rysunku.</small>
 
       <div className="field">

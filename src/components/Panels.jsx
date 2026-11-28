@@ -141,6 +141,22 @@ export function LayersPanel({ drawing, visibility, onToggle, base, setBase, onli
           <span className="swatch dot sq" style={{ background: '#2e7d32' }} /> Notatki
         </label>
       </div>
+      {drawing?.parcels && (
+        <div className="field">
+          <label>Działki (obszary z rysunku)</label>
+          <label className="check">
+            <input type="checkbox" checked={visibility.__parcels !== false} onChange={(e) => onToggle('__parcels', e.target.checked)} />
+            <span className="swatch txt" style={{ background: 'rgba(224,0,0,0.35)' }} />
+            Wypełnienie działek ({drawing.parcels.length}): pas – czerwone, czasowe – pomarańczowe
+          </label>
+          {drawing.parcelStats && (
+            <small className="muted">
+              Zbudowane z linii {drawing.parcelStats.zrodlo.join(', ')} jak w GeoZRID. Numer pochodzi z napisu w środku działki.
+              Obszary bez numeru: {drawing.parcelStats.bezNumeru}, kilka numerów w jednym obszarze: {drawing.parcelStats.wieleNumerow}.
+            </small>
+          )}
+        </div>
+      )}
       {!drawing && <p className="muted">Brak rysunku.</p>}
       {order
         .filter((k) => groups[k])

@@ -11,7 +11,8 @@ import VectorImageLayer from 'ol/layer/VectorImage.js';
 import VectorSource from 'ol/source/Vector.js';
 import OSM from 'ol/source/OSM.js';
 import ImageWMS from 'ol/source/ImageWMS.js';
-import { MultiLineString, MultiPoint, Point, Circle as CircleGeom } from 'ol/geom.js';
+import { MultiLineString, MultiPoint, Point, Polygon, Circle as CircleGeom } from 'ol/geom.js';
+import { parcelAt } from '../lib/parcels.js';
 import { Style, Stroke, Fill, Text, Circle as CircleStyle, RegularShape } from 'ol/style.js';
 import { register } from 'ol/proj/proj4.js';
 import { get as getProjection } from 'ol/proj.js';
@@ -57,9 +58,24 @@ export class MapView {
     this.markSource = new VectorSource();
     this.markLayer = new VectorLayer({ source: this.markSource, zIndex: 55 });
 
+    // Działki jako poligony: wypełnienie wg rodzaju zajęcia + podświetlenie wybranej.
+    this.parcels = [];
+    this.parcelSource = new VectorSource();
+    this.parcelLayer = new VectorImageLayer({ source: this.parcelSource, zIndex: 5, style: (f) => this.parcelStyle(f), imageRatio: 1.5 });
+    this.selSource = new VectorSource();
+    this.selLayer = new VectorLayer({
+      source: this.selSource,
+      zIndex: 45,
+      style: new Style({
+        stroke: new Stroke({ color: '#d81b60', width: 4 }),
+        fill: new Fill({ color: 'rgba(216,27,96,0.18)' }),
+      }),
+    });
+    this.onParcel = null;
+
     this.map = new Map({
       target,
-      layers: [this.osm, this.orto, this.recordLayer, this.markLayer, this.gpsLayer],
+      layers: [this.osm, this.orto, this.parcelLayer, this.selLayer, this.recordLayer, this.markLayer, this.gpsLayer],
       controls: defaultControls({ zoom: false, rotate: false, attributionOptions: { collapsible: true } }).extend([
         new ScaleLine({ units: 'metric' }),
       ]),
@@ -77,7 +93,15 @@ export class MapView {
         layerFilter: (l) => l === this.recordLayer,
         hitTolerance: 10,
       });
-      if (f && this.onSelect) this.onSelect(f.get('rec'));
+      if (f && this.onSelect) {
+        this.onSelect(f.get('rec'));
+        return;
+      }
+      // dotknięcie działki → zaznaczenie
+      if (this.onParcel) {
+        const [x, y] = ev.coordinate;
+        this.onParcel(parcelAt(this.parcels, x, y));
+      }
     });
     this.map.on('moveend', () => this.onMoveEnd?.(this.map.getView().getCenter(), this.map.getView().getResolution()));
   }
@@ -92,6 +116,39 @@ export class MapView {
       minResolution: 0.01,
       constrainResolution: false,
     });
+  }
+
+  setParcels(parcels, visible = true) {
+    this.parcels = parcels || [];
+    this.parcelSource.clear();
+    this.parcelSource.addFeatures(
+      this.parcels.map((p) => {
+        const f = new Feature(new Polygon(p.rings));
+        f.set('occ', p.occ);
+        return f;
+      }),
+    );
+    this.parcelLayer.setVisible(visible);
+  }
+
+  setParcelsVisible(v) {
+    this.parcelLayer.setVisible(v);
+  }
+
+  parcelStyle(f) {
+    const occ = f.get('occ');
+    const fill = occ === 'pas' ? 'rgba(224,0,0,0.16)' : occ === 'czasowe' ? 'rgba(255,140,0,0.16)' : 'rgba(120,120,120,0.06)';
+    return (this._pstyles ||= {})[occ || 'x'] ||= new Style({ fill: new Fill({ color: fill }) });
+  }
+
+  /** Podświetla działkę (lub czyści, gdy null). */
+  highlightParcel(p) {
+    this.selSource.clear();
+    if (p) this.selSource.addFeature(new Feature(new Polygon(p.rings)));
+  }
+
+  fitParcel(p) {
+    if (p) this.map.getView().fit(p.bbox, { padding: [80, 80, 80, 80], minResolution: 0.15, duration: 400 });
   }
 
   setCrs(crs) {

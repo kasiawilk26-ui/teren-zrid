@@ -5,7 +5,7 @@ import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 
-export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say }) {
+export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : 'tablet');
@@ -16,13 +16,13 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     rec && Number.isFinite(rec.e) ? { e: rec.e, n: rec.n, src: rec.posSource, acc: rec.accuracy } : null,
   );
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
-  const [parcel, setParcel] = useState(rec?.parcel || '');
+  const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
   const [description, setDescription] = useState(rec?.description || '');
   const [date, setDate] = useState(toLocalInput(rec?.date));
   const [live, setLive] = useState(null);
   const [busy, setBusy] = useState(false);
   const liveRef = useRef(null);
-  const autoParcel = useRef(isNew);
+  const autoParcel = useRef(isNew && !preset?.parcel);
   const fileRef = useRef(null);
 
   // Nowe zdjęcie: od razu pozycja z GPS (jeśli włączony / włącz go).
@@ -245,7 +245,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         <small className="muted">Skieruj tył tabletu (aparat) w stronę fotografowanego miejsca i naciśnij „Z kompasu”.</small>
       </div>
 
-      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} />
+      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} />
 
       <div className="field">
         <label>Opis</label>
