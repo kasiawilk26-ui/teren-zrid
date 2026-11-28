@@ -5,7 +5,7 @@ import { KIND_STYLE, parseInWorker } from '../lib/drawing.js';
 import { DEFAULT_FILL } from '../map/MapView.js';
 import { searchTexts } from '../lib/geo.js';
 import { buildExportZipBlob, exportFileName, fmtDate } from '../lib/exporter.js';
-import { getPhotoBlob, storageEstimate } from '../lib/store.js';
+import { getPhotoBlob, storageEstimate, getSetting, setSetting } from '../lib/store.js';
 
 // ---------------- Wczytanie rysunku ----------------
 
@@ -347,13 +347,59 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
       });
       const name = exportFileName();
       const file = new File([blob], name, { type: 'application/zip' });
-      setResult({ file, url: URL.createObjectURL(blob), name });
+      const r = { file, url: URL.createObjectURL(blob), name };
+      setResult(r);
+      return r;
     } catch (e) {
       say('Błąd eksportu: ' + e.message);
     } finally {
       setBusy('');
     }
   };
+
+  // ---- wysyłka e-mailem: zapis ZIP w Pobranych + otwarcie poczty z gotową wiadomością ----
+  const [mailTo, setMailTo] = useState('');
+  useEffect(() => {
+    getSetting('mailTo', '').then(setMailTo);
+  }, []);
+  const sendMail = async () => {
+    const r = result || (await build());
+    if (!r) return;
+    // 1) gdy przeglądarka pozwala udostępnić plik – od razu z załącznikiem (wybierz Gmail)
+    if (navigator.canShare?.({ files: [r.file] })) {
+      try {
+        await navigator.share({ files: [r.file], title: r.name, text: mailBody(r) });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+      }
+    }
+    // 2) zapis do Pobranych i poczta z wpisanym adresem, tematem i treścią
+    const a = document.createElement('a');
+    a.href = r.url;
+    a.download = r.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    say(`Zapisano ${r.name} w Pobranych – w poczcie dołącz go spinaczem.`);
+    const subject = `Teren ZRID – eksport ${r.name.replace(/^teren_|\.zip$/g, '')}`;
+    // adres bez kodowania „@” (część programów pocztowych go nie dekoduje); usuwamy tylko spacje
+    const to = mailTo.replace(/\s+/g, '');
+    setTimeout(() => {
+      window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(r))}`;
+    }, 900);
+  };
+  const mailBody = (r) =>
+    [
+      'Eksport z aplikacji terenowej Teren ZRID.',
+      `Plik: ${r.name} (${(r.file.size / 1048576).toFixed(1)} MB)`,
+      `Zdjęcia: ${photos.length}, notatki: ${notes.length}, układ: ${crs}`,
+      drawing?.name ? `Rysunek: ${drawing.name}` : '',
+      '',
+      'Załącznik: plik ZIP z folderu Pobrane (Excel, DXF, zdjęcia).',
+    ]
+      .filter((l, i) => l !== '' || i > 3)
+      .join('\n');
 
   const canShare = result && navigator.canShare?.({ files: [result.file] });
   const share = async () => {
@@ -375,8 +421,29 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
         Paczka ZIP: <b>teren.xlsx</b> (arkusze Zdjęcia, Notatki), <b>teren.dxf</b> (R12, warstwy TEREN_ZDJECIA i TEREN_NOTATKI, do EwMapy),
         folder <b>zdjecia/</b> z nazwami jak w Excelu oraz <b>dane.json</b> (kopia zapasowa). Współrzędne w układzie {crs}: X = północ, Y = wschód.
       </p>
-      <button className="primary big" disabled={!!busy || !(photos.length + notes.length)} onClick={build}>
-        📦 Przygotuj paczkę ZIP
+      <div className="field">
+        <label>Adres e-mail biura (zapamiętywany)</label>
+        <input
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={mailTo}
+          onChange={(e) => {
+            setMailTo(e.target.value);
+            setSetting('mailTo', e.target.value);
+          }}
+          placeholder="np. biuro@firma.pl"
+        />
+      </div>
+      <button className="primary big" disabled={!!busy || !(photos.length + notes.length)} onClick={sendMail}>
+        📧 Eksportuj i wyślij e-mailem
+      </button>
+      <small className="muted">
+        Paczka zapisze się w Pobranych i otworzy się poczta z adresem, tematem i treścią. Dołącz plik spinaczem (Pobrane → teren_….zip)
+        i wyślij. Strona internetowa nie może sama dołączyć pliku ZIP do maila.
+      </small>
+      <button disabled={!!busy || !(photos.length + notes.length)} onClick={() => build()}>
+        📦 Tylko przygotuj paczkę ZIP
       </button>
       {busy && <p className="info">⏳ {busy}</p>}
       {result && (
