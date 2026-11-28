@@ -125,8 +125,8 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef,
   const near = useMemo(() => {
     let list = hasPos ? nearestParcels(drawing, pos.e, pos.n, { limit: 6 }) : [];
     const top = [];
-    if (ahead) top.push({ text: ahead.id, kind: 'ahead', dist: 0 });
-    if (inside && inside.id !== ahead?.id) top.push({ text: inside.id, kind: 'inside', dist: 0 });
+    if (ahead?.id) top.push({ text: ahead.id, kind: 'ahead', dist: 0 });
+    if (inside?.id && inside.id !== ahead?.id) top.push({ text: inside.id, kind: 'inside', dist: 0 });
     const ids = new Set(top.map((t) => t.text));
     list = list.filter((p) => !ids.has(p.text));
     return [...top, ...list].slice(0, 6);
@@ -147,7 +147,7 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef,
   }, [near, value, setValue, autoRef]);
   // Dotknięcie działki na mapie przy otwartym formularzu.
   useEffect(() => {
-    if (!tappedParcel?.p) return;
+    if (!tappedParcel?.p?.id) return;
     autoRef.current = false;
     setValue(tappedParcel.p.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps

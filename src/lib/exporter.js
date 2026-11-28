@@ -321,3 +321,31 @@ export function exportFileName(now = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
   return `teren_${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}.zip`;
 }
+
+// ---------------- CSV (do udostępnienia mailem – Chrome pozwala dołączać tylko CSV/TXT) ----------------
+
+/** CSV dla polskiego Excela: separator „;”, przecinek dziesiętny, BOM UTF-8. */
+export function toCsv(rows) {
+  const cell = (v) => {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number') return String(v).replace('.', ',');
+    const s = String(v);
+    return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Pliki do maila: zdjecia.csv, notatki.csv i DXF z końcówką .txt (w biurze zmień na .dxf).
+ * @returns {Array<{name:string, type:string, data:Uint8Array|string}>}
+ */
+export function buildMailFiles({ photos, notes, now = new Date() }) {
+  const ph = preparePhotos(photos);
+  const nt = prepareNotes(notes);
+  const stamp = exportFileName(now).replace(/^teren_|\.zip$/g, '');
+  return [
+    { name: `zdjecia_${stamp}.csv`, type: 'text/csv', data: toCsv(photoRows(ph)) },
+    { name: `notatki_${stamp}.csv`, type: 'text/csv', data: toCsv(noteRows(nt)) },
+    { name: `teren_${stamp}_dxf.txt`, type: 'text/plain', data: buildDxfR12(ph, nt) },
+  ];
+}

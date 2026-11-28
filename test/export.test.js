@@ -155,3 +155,18 @@ describe('ZIP', () => {
     expect(colName(26)).toBe('AA');
   });
 });
+
+describe('pliki do maila (CSV + DXF jako TXT)', async () => {
+  const { buildMailFiles, toCsv } = await import('../src/lib/exporter.js');
+  it('CSV dla polskiego Excela', () => {
+    const csv = toCsv([['Lp.', 'Opis', 'X'], [1, 'a; "b"', 5514300.46]]);
+    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv).toContain('1;"a; ""b""";5514300,46');
+  });
+  it('trzy pliki z datą w nazwie, DXF w latin1', () => {
+    const f = buildMailFiles({ photos, notes, now: new Date(2026, 10, 28, 9, 5) });
+    expect(f.map((x) => x.name)).toEqual(['zdjecia_2026-11-28_0905.csv', 'notatki_2026-11-28_0905.csv', 'teren_2026-11-28_0905_dxf.txt']);
+    expect(f[0].data).toContain('DSC_0042');
+    expect(new TextDecoder('latin1').decode(f[2].data)).toContain('TEREN_ZDJECIA');
+  });
+});

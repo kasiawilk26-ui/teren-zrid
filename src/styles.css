@@ -732,3 +732,82 @@ small.info {
   border-style: dashed;
   color: var(--muted);
 }
+/* ---- pasek narzędzi po lewej (zawsze widoczny) ---- */
+:root {
+  --rail: 88px;
+}
+.toolbar {
+  overflow: hidden;
+}
+.toolbar .grow {
+  flex: 1;
+}
+.top-info {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.rail {
+  width: var(--rail);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 5px;
+  background: #e9eef3;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  z-index: 15;
+}
+.rail-btn {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 64px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 0.78rem;
+  white-space: normal;
+  line-height: 1.1;
+}
+.rail-ico {
+  font-size: 1.45rem;
+}
+.rail-btn.on {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+.rail-btn .badge {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0 5px;
+}
+.map-buttons,
+.status {
+  left: calc(var(--rail) + 10px);
+}
+.parcel-card {
+  left: calc(var(--rail) + 80px);
+}
+.with-side .status {
+  max-width: calc(100% - var(--side) - var(--rail) - 20px);
+}
+.ol-scale-line {
+  left: 80px;
+}
+.area-namer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}

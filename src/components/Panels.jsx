@@ -4,7 +4,7 @@ import { CRS_LABELS } from '../lib/crs.js';
 import { KIND_STYLE, parseInWorker } from '../lib/drawing.js';
 import { DEFAULT_FILL } from '../map/MapView.js';
 import { searchTexts } from '../lib/geo.js';
-import { buildExportZipBlob, exportFileName, fmtDate } from '../lib/exporter.js';
+import { buildExportZipBlob, buildMailFiles, exportFileName, fmtDate } from '../lib/exporter.js';
 import { getPhotoBlob, storageEstimate, getSetting, setSetting } from '../lib/store.js';
 
 // ---------------- Wczytanie rysunku ----------------
@@ -110,7 +110,7 @@ function ColorPick({ value, onChange, title }) {
   return <input type="color" className="color-pick" value={value} title={title || 'Zmień kolor'} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function LayersPanel({ drawing, visibility, onToggle, base, setBase, online, showRec, setShowRec, colors = {}, setColors, onClose }) {
+export function LayersPanel({ drawing, visibility, onToggle, base, setBase, online, showRec, setShowRec, colors = {}, setColors, onSavePreset, onRestorePreset, presetAt, onClose }) {
   const setColor = (key, val) => setColors({ ...colors, [key]: val });
   const customCount = Object.keys(colors).length;
   const groups = useMemo(() => {
@@ -124,6 +124,17 @@ export function LayersPanel({ drawing, visibility, onToggle, base, setBase, onli
   return (
     <div className="panel">
       <PanelHead title="Warstwy" onClose={onClose} />
+      <div className="row">
+        <button className="primary" onClick={onSavePreset}>
+          💾 Zapisz ustawienia warstw
+        </button>
+        <button disabled={!presetAt} onClick={onRestorePreset}>
+          ↺ Przywróć zapisane
+        </button>
+      </div>
+      <small className="muted">
+        {presetAt ? `Zapisane: ${fmtDate(presetAt)}. ` : ""}Zapis obejmuje włączone warstwy, kolory i podkład. Zmiany i tak zapamiętują się na bieżąco.
+      </small>
       <div className="field">
         <label>Podkład {online ? '' : '(brak sieci – podkład niedostępny)'}</label>
         <div className="seg">
@@ -362,19 +373,41 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
   useEffect(() => {
     getSetting('mailTo', '').then(setMailTo);
   }, []);
+  const saveZipToDownloads = (r) => {
+    const a = document.createElement('a');
+    a.href = r.url;
+    a.download = r.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
   const sendMail = async () => {
-    const r = result || (await build());
-    if (!r) return;
-    // 1) gdy przeglądarka pozwala udostępnić plik – od razu z załącznikiem (wybierz Gmail)
-    if (navigator.canShare?.({ files: [r.file] })) {
+    // 1) Załączniki, które Chrome pozwala dołączyć: CSV (Excel) + DXF jako .txt.
+    //    Budowane od razu (szybko), żeby udostępnianie zmieściło się w „dotknięciu” użytkowniczki.
+    const mf = buildMailFiles({ photos, notes });
+    const files = mf.map((f) => new File([f.data], f.name, { type: f.type }));
+    const stamp = mf[0].name.replace(/^zdjecia_|\.csv$/g, '');
+    const subject = `Teren ZRID – raport ${stamp}`;
+    const body = [
+      'Raport z aplikacji terenowej Teren ZRID.',
+      `Zdjęcia: ${photos.length}, notatki: ${notes.length}, układ: ${crs}${drawing?.name ? `, rysunek: ${drawing.name}` : ''}.`,
+      'Załączniki: zdjecia_*.csv i notatki_*.csv (Excel), teren_*_dxf.txt (zmień końcówkę na .dxf, aby otworzyć w EwMapie).',
+      'Pełna paczka ZIP (Excel, DXF, zdjęcia z tabletu) jest zapisana na tablecie w Pobranych.',
+    ].join('\n');
+    if (navigator.canShare?.({ files })) {
       try {
-        await navigator.share({ files: [r.file], title: r.name, text: mailBody(r) });
+        await navigator.share({ files, title: subject, text: body });
+        say('Pełna paczka ZIP zapisuje się też w Pobranych.');
+        const r = result || (await build());
+        if (r) saveZipToDownloads(r);
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
       }
     }
-    // 2) zapis do Pobranych i poczta z wpisanym adresem, tematem i treścią
+    // 2) Przeglądarka nie udostępnia plików: ZIP do Pobranych i poczta z adresem, tematem i treścią.
+    const r = result || (await build());
+    if (!r) return;
     const a = document.createElement('a');
     a.href = r.url;
     a.download = r.name;
@@ -382,7 +415,6 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
     a.click();
     a.remove();
     say(`Zapisano ${r.name} w Pobranych – w poczcie dołącz go spinaczem.`);
-    const subject = `Teren ZRID – eksport ${r.name.replace(/^teren_|\.zip$/g, '')}`;
     // adres bez kodowania „@” (część programów pocztowych go nie dekoduje); usuwamy tylko spacje
     const to = mailTo.replace(/\s+/g, '');
     setTimeout(() => {
@@ -439,8 +471,9 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
         📧 Eksportuj i wyślij e-mailem
       </button>
       <small className="muted">
-        Paczka zapisze się w Pobranych i otworzy się poczta z adresem, tematem i treścią. Dołącz plik spinaczem (Pobrane → teren_….zip)
-        i wyślij. Strona internetowa nie może sama dołączyć pliku ZIP do maila.
+        Otworzy się okno „Udostępnij”: wybierz Gmail (lub inną pocztę). Raport jest już dołączony (CSV do Excela i DXF jako .txt),
+        temat i treść też są wpisane, wystarczy wpisać adres i wysłać. Pełna paczka ZIP zapisze się w Pobranych.
+
       </small>
       <button disabled={!!busy || !(photos.length + notes.length)} onClick={() => build()}>
         📦 Tylko przygotuj paczkę ZIP

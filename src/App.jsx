@@ -4,12 +4,14 @@ import { fromWgs84 } from './lib/crs.js';
 import * as store from './lib/store.js';
 import { watchGps } from './lib/sensors.js';
 import { allParcelIds } from './lib/geo.js';
-import { buildParcels, parcelAt } from './lib/parcels.js';
+import { buildParcels, parcelAt, applyAreaNames, PARCELS_VERSION } from './lib/parcels.js';
 import { photoColor, DEFAULT_PHOTO_COLOR } from './lib/palette.js';
 import { PhotoForm } from './components/PhotoForm.jsx';
 import { NoteForm } from './components/NoteForm.jsx';
 import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
 import { CameraImportPanel } from './components/CameraImport.jsx';
+import { ProjectPanel } from './components/ProjectPanel.jsx';
+import { AreaNamer } from './components/AreaNamer.jsx';
 
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
 
@@ -73,10 +75,11 @@ export default function App() {
       setNotes(nt);
       if (d) {
         // Rysunek wczytany przed dodaniem poligonów – zbuduj działki raz i zapamiętaj.
-        if (!d.parcels) {
+        if (!d.parcels || d.parcelsVersion !== PARCELS_VERSION) {
           const { parcels, stats } = buildParcels(d);
           d.parcels = parcels;
           d.parcelStats = stats;
+          d.parcelsVersion = PARCELS_VERSION;
           store.saveDrawing(d);
         }
         setDrawing(d);
@@ -134,6 +137,28 @@ export default function App() {
   }, [labeled, showRec]);
 
   const parcelIds = useMemo(() => allParcelIds(drawing), [drawing]);
+  // Numery nadane ręcznie obszarom bez numeru (np. druga część czasowego zajęcia)
+  const [areaNames, setAreaNames] = useState({});
+  useEffect(() => {
+    store.getSetting('areaNames', {}).then(setAreaNames);
+  }, []);
+  const effParcels = useMemo(() => applyAreaNames(drawing?.parcels, areaNames), [drawing, areaNames]);
+  const drawingEff = useMemo(() => (drawing ? { ...drawing, parcels: effParcels } : null), [drawing, effParcels]);
+  useEffect(() => {
+    mapRef.current?.setParcels(effParcels, visibility.__parcels !== false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effParcels]);
+  const nameArea = (p, id, occ) => {
+    const next = { ...areaNames };
+    if (id) next[p.key] = { id, occ };
+    else delete next[p.key];
+    setAreaNames(next);
+    store.setSetting('areaNames', next);
+    const named = id ? { ...p, id, nr: id, occ, custom: true } : { ...p, id: null, nr: undefined, occ: null, custom: false };
+    setSelParcel(named);
+    mapRef.current?.highlightParcel(named);
+    say(id ? `Obszar nazwany: ${id}` : 'Usunięto numer obszaru.');
+  };
   // ostatni opis każdej działki (jeden opis na działkę, podpowiadany przy kolejnych zdjęciach)
   const parcelDescriptions = useMemo(() => {
     const m = {};
@@ -212,6 +237,33 @@ export default function App() {
     say(`Wczytano ${d.name}: ${d.layers.length} warstw, ${(d.parcels || []).length} działek.`);
   };
 
+  // Zapisany zestaw ustawień warstw (widoczność, kolory, podkład) – do przywrócenia jednym przyciskiem.
+  const [layerPresetAt, setLayerPresetAt] = useState('');
+  useEffect(() => {
+    store.getSetting('layerPreset', null).then((p) => p && setLayerPresetAt(p.savedAt));
+  }, []);
+  const saveLayerPreset = async () => {
+    const savedAt = new Date().toISOString();
+    await store.setSetting('layerPreset', { visibility, colors, base, savedAt });
+    await store.setSetting('visibility', visibility);
+    await store.setSetting('colors', colors);
+    await store.setSetting('base', base);
+    setLayerPresetAt(savedAt);
+    say('Zapisano ustawienia warstw.');
+  };
+  const restoreLayerPreset = async () => {
+    const p = await store.getSetting('layerPreset', null);
+    if (!p) return;
+    const vis = p.visibility || {};
+    setVisibility(vis);
+    await store.setSetting('visibility', vis);
+    for (const l of drawing?.layers || []) mapRef.current.setLayerVisible(l.name, vis[l.name] !== false);
+    mapRef.current.setParcelsVisible(vis.__parcels !== false);
+    changeColors(p.colors || {});
+    if (p.base) setBase(p.base);
+    say('Przywrócono zapisane ustawienia warstw.');
+  };
+
   const changeColors = (next) => {
     setColors(next);
     mapRef.current.setColors(next);
@@ -228,6 +280,7 @@ export default function App() {
 
   // ---------- działki (poligony) ----------
   const [selParcel, setSelParcel] = useState(null);
+  const [naming, setNaming] = useState(false); // edycja numeru obszaru na karcie
   const [tappedParcel, setTappedParcel] = useState(null); // {p, t} – do formularza
   useEffect(() => {
     if (!mapRef.current) return;
@@ -242,6 +295,7 @@ export default function App() {
         return;
       }
       setSelParcel(p);
+      setNaming(false);
       mapRef.current.highlightParcel(p);
     };
   }, [editing, picking]);
@@ -259,7 +313,7 @@ export default function App() {
   };
   // Zdjęcia i notatki przypisane do zaznaczonej działki (po TERYT, numerze lub numerze przed podziałem).
   const parcelRecords = useMemo(() => {
-    if (!selParcel) return { photos: [], notes: [] };
+    if (!selParcel?.id) return { photos: [], notes: [] };
     const ids = new Set(
       [selParcel.id, selParcel.teryt, selParcel.nr, selParcel.przed]
         .flatMap((v) => String(v || '').split(', '))
@@ -394,17 +448,18 @@ export default function App() {
 
   const showOnMap = (coord) => {
     mapRef.current.setMark(coord);
-    const p = parcelAt(drawing?.parcels, coord[0], coord[1]);
+    const p = parcelAt(drawingEff?.parcels, coord[0], coord[1]);
     mapRef.current.highlightParcel(p);
     if (p) {
       setSelParcel(p);
+      setNaming(false);
       mapRef.current.fitParcel(p);
     } else mapRef.current.zoomTo(coord, 0.3);
   };
 
   const sidebarOpen = !!(panel || editing) && !picking;
   const formProps = {
-    drawing,
+    drawing: drawingEff,
     crs,
     gps,
     gpsOn,
@@ -426,23 +481,34 @@ export default function App() {
 
   return (
     <div className={`app ${sidebarOpen ? 'with-side' : ''}`}>
+      {/* Górny pasek: zawsze widoczny, mieści się w szerokości ekranu (bez przewijania). */}
       <header className="toolbar">
         <div className="brand">Teren ZRID</div>
-        <button className={panel === 'load' ? 'on' : ''} onClick={() => openPanel('load')}>📂 Rysunek</button>
-        <button className={panel === 'layers' ? 'on' : ''} onClick={() => openPanel('layers')}>🗂 Warstwy</button>
-        <button className={panel === 'search' ? 'on' : ''} onClick={() => openPanel('search')}>🔍 Szukaj</button>
-        <span className="sep" />
+        <div className="top-info">{drawing ? drawing.name : 'brak rysunku'}</div>
+        <span className="grow" />
         <button className="primary" onClick={() => !editing && startNew('photo')}>📷 Zdjęcie</button>
         <button className="primary green" onClick={() => !editing && startNew('note')}>📝 Notatka</button>
-        <span className="sep" />
-        <button className={panel === 'list' ? 'on' : ''} onClick={() => openPanel('list')}>
-          📋 Zebrane <span className="badge">{photos.length + notes.length}</span>
-        </button>
-        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>🔢 Z aparatu</button>
-        <button className={panel === 'export' ? 'on' : ''} onClick={() => openPanel('export')}>📦 Eksport</button>
       </header>
 
       <main className="body">
+        {/* Pasek narzędzi po lewej – zawsze widoczny, wszystkie narzędzia jeden pod drugim. */}
+        <nav className="rail">
+          {[
+            ['load', '📂', 'Rysunek'],
+            ['layers', '🗂', 'Warstwy'],
+            ['search', '🔍', 'Szukaj'],
+            ['list', '📋', 'Zebrane'],
+            ['camera', '🔢', 'Z aparatu'],
+            ['export', '📦', 'Eksport'],
+            ['project', '💾', 'Projekt'],
+          ].map(([key, icon, label]) => (
+            <button key={key} className={`rail-btn ${panel === key ? 'on' : ''}`} onClick={() => openPanel(key)}>
+              <span className="rail-ico">{icon}</span>
+              <span className="rail-lbl">{label}</span>
+              {key === 'list' && <span className="badge">{photos.length + notes.length}</span>}
+            </button>
+          ))}
+        </nav>
         <div className="map" ref={mapEl} />
 
         <div className="map-buttons">
@@ -500,7 +566,11 @@ export default function App() {
           <div className="parcel-card">
             <div className="parcel-head">
               <div className="parcel-info">
-                <b>{selParcel.id}</b>
+                <b>{selParcel.id || 'Obszar bez numeru'}</b>
+                {selParcel.custom && <span className="tag">numer nadany ręcznie</span>}
+                {selParcel.unnamed && !selParcel.custom && (
+                  <div className="small muted">Nadaj numer, aby przypisać do tego obszaru zdjęcia i notatki.</div>
+                )}
                 <div className="small">
                   {selParcel.occ === 'pas' ? <span className="tag red">pas drogowy</span> : selParcel.occ === 'czasowe' ? <span className="tag orange">czasowe zajęcie</span> : null}
                   {selParcel.nr && selParcel.nr !== selParcel.id ? ` nr ${selParcel.nr}` : ''}
@@ -510,16 +580,34 @@ export default function App() {
                 </div>
                 {selParcel.conflict && <div className="small error">Kilka numerów w jednym obszarze: {selParcel.conflict.join(', ')}</div>}
               </div>
-              <button className="primary" onClick={() => startForParcel('photo', selParcel)}>
+              {selParcel.custom && !naming && (
+                <button className="ghost" onClick={() => setNaming(true)} title="Zmień numer obszaru">
+                  ✎
+                </button>
+              )}
+              <button className="primary" disabled={!selParcel.id} onClick={() => startForParcel('photo', selParcel)}>
                 📷 Zdjęcie
               </button>
-              <button className="primary green" onClick={() => startForParcel('note', selParcel)}>
+              <button className="primary green" disabled={!selParcel.id} onClick={() => startForParcel('note', selParcel)}>
                 📝 Notatka
               </button>
               <button className="icon" onClick={closeParcel} aria-label="Zamknij">
                 ✕
               </button>
             </div>
+            {(naming || (selParcel.unnamed && !selParcel.custom)) && (
+              <AreaNamer
+                key={selParcel.key}
+                parcel={selParcel}
+                drawing={drawingEff}
+                parcelIds={parcelIds}
+                onSave={(id, occ) => {
+                  nameArea(selParcel, id, occ);
+                  setNaming(false);
+                }}
+                onCancel={() => (selParcel.custom ? setNaming(false) : closeParcel())}
+              />
+            )}
             {parcelRecords.photos.length + parcelRecords.notes.length > 0 ? (
               <ul className="parcel-recs">
                 {parcelRecords.photos.map((r) => (
@@ -568,6 +656,9 @@ export default function App() {
               setShowRec={setShowRec}
               colors={colors}
               setColors={changeColors}
+              onSavePreset={saveLayerPreset}
+              onRestorePreset={restoreLayerPreset}
+              presetAt={layerPresetAt}
               onClose={() => setPanel(null)}
             />
           )}
@@ -594,6 +685,9 @@ export default function App() {
               say={say}
               onClose={() => setPanel(null)}
             />
+          )}
+          {!editing && panel === 'project' && (
+            <ProjectPanel photos={photos} notes={notes} drawing={drawing} say={say} onClose={() => setPanel(null)} />
           )}
           {!editing && panel === 'export' && (
             <ExportPanel photos={photos} notes={notes} crs={crs} drawing={drawing} onClear={clearAll} say={say} onClose={() => setPanel(null)} />

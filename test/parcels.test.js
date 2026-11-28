@@ -36,7 +36,7 @@ describe('poligony z linii', () => {
       ],
     };
     const { parcels, stats } = buildParcels(d);
-    expect(parcels).toHaveLength(2);
+    expect(parcels.filter((p) => p.id)).toHaveLength(2);
     const big = parcels.find((p) => p.teryt);
     expect(big).toMatchObject({ id: '180202_2_0002_100/1', nr: '100/1', jr: '180202_2_0002_G1', occ: 'pas', area: 375 });
     expect(big.rings).toHaveLength(2); // z otworem
@@ -90,9 +90,22 @@ describe.skipIf(!existsSync(sample))('S-19: działki z DZIALKI_L_0 (porównanie 
     const { parcels, stats } = buildParcels(r);
     console.log('S-19:', JSON.stringify(stats));
     expect(stats.zrodlo).toEqual(['DZIALKI']);
-    expect(parcels.length).toBeGreaterThan(1700);
-    expect(parcels.length).toBeLessThan(1800);
+    const named = parcels.filter((p) => p.id);
+    expect(named.length).toBeGreaterThan(1700);
+    expect(parcels.some((p) => p.unnamed && p.key)).toBe(true);
+    expect(named.length).toBeLessThan(1800);
     expect(parcels.filter((p) => p.occ === 'pas').length).toBeGreaterThan(700);
     expect(parcels.some((p) => p.teryt && p.jr)).toBe(true);
   }, 120000);
+});
+
+describe('obszary bez numeru', async () => {
+  const { applyAreaNames } = await import('../src/lib/parcels.js');
+  it('nadany numer zamienia obszar w działkę', () => {
+    const ps = [{ id: 'A', area: 5 }, { id: null, unnamed: true, key: 'k1', area: 3 }, { id: null, unnamed: true, key: 'k2', area: 2 }];
+    const out = applyAreaNames(ps, { k1: { id: '2122 (2)', occ: 'czasowe' } });
+    expect(out[1]).toMatchObject({ id: '2122 (2)', occ: 'czasowe', custom: true });
+    expect(out[2].id).toBe(null);
+    expect(out[0]).toBe(ps[0]);
+  });
 });

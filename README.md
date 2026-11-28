@@ -22,6 +22,18 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
+- **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),
+  u góry nazwa rysunku oraz 📷 Zdjęcie i 📝 Notatka. Nic się nie chowa ani nie przewija.
+- **Obszary bez numeru** (np. druga część czasowego zajęcia w działce, gdzie rysunek ma numer tylko w jednym obszarze):
+  po dotknięciu takiego obszaru karta pokazuje „Obszar bez numeru”. Wpisujesz numer (podpowiedzi typu `3152/2 (2)` z sąsiednich numerów)
+  i rodzaj zajęcia, a od tej chwili obszar działa jak działka: ma wypełnienie, można do niego dodawać zdjęcia i notatki,
+  a ✎ na karcie zmienia lub usuwa numer. Nadane numery są zapamiętywane i zapisywane w projekcie.
+- **💾 Projekt**: *Zapisz projekt* tworzy w Pobranych plik `projekt_teren_….zip` ze wszystkimi wpisami, zdjęciami z tabletu, numerami obszarów
+  i ustawieniami. *Wczytaj projekt* pozwala dołączyć go do obecnych danych albo nimi zastąpić (np. przeniesienie tablet ↔ komputer).
+  W 🗂 Warstwy: **💾 Zapisz ustawienia warstw** i **↺ Przywróć zapisane** (widoczność, kolory, podkład).
+- **📧 Wysyłka mailem**: okno „Udostępnij” z dołączonymi `zdjecia_….csv` i `notatki_….csv` (Excel) oraz `teren_…_dxf.txt`
+  (w biurze zmień końcówkę na .dxf dla EwMapy). Temat i treść są wpisane. Chrome nie pozwala dołączać ZIP ani XLSX,
+  dlatego pełna paczka ZIP zapisuje się dodatkowo w Pobranych.
 - **Gotowe opisy** pod polem *Opis* (zdjęcia i notatki): dotknięcie dokleja frazę, np. „Ogrodzenie z siatki, brama wjazdowa”.
   Przycisk **✎ lista** pozwala dodać własną frazę (także obecny opis) albo usunąć zbędne. *Domyślne* przywraca listę początkową.
   Lista jest zapamiętana na tablecie. To wygodniejsze niż dyktowanie, które w terenie myli słowa.

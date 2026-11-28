@@ -273,7 +273,17 @@ export function buildParcels(drawing, { tol = 0.01, minArea = 0.5 } = {}) {
   let conflicts = 0;
   for (const f of faces) {
     if (!f.labels.length) {
+      // obszar bez numeru (np. druga część czasowego zajęcia w działce) – zostaje, można mu nadać numer ręcznie
       unlabeled++;
+      parcels.push({
+        id: null,
+        key: areaKey(f.bbox, f.area),
+        unnamed: true,
+        occ: null,
+        area: Math.round(f.area * 100) / 100,
+        bbox: f.bbox,
+        rings: f.rings.map((r) => r.map(([x, y]) => [x, y])),
+      });
       continue;
     }
     const pick = (field) => [...new Set(f.labels.filter((l) => l.field === field).map((l) => l.text))];
@@ -376,4 +386,23 @@ export function parcelInDirection(parcels, x, y, headingDeg, { steps = [1.5, 3, 
 export function parcelById(parcels, id) {
   if (!id) return null;
   return (parcels || []).find((p) => p.id === id || p.teryt === id || p.nr === id) || null;
+}
+
+/** Stały klucz obszaru (do zapamiętania nadanego numeru) – z zasięgu i powierzchni. */
+export function areaKey(bbox, area) {
+  return `${bbox[0].toFixed(1)}_${bbox[1].toFixed(1)}_${bbox[2].toFixed(1)}_${bbox[3].toFixed(1)}_${Math.round(area)}`;
+}
+
+export const PARCELS_VERSION = 2;
+
+/**
+ * Nadaje numery obszarom bez numeru wg zapisanych nazw: names = { [key]: { id, occ } }.
+ * Obszar z nadanym numerem zachowuje się jak zwykła działka (custom = true).
+ */
+export function applyAreaNames(parcels, names = {}) {
+  return (parcels || []).map((p) => {
+    if (!p.unnamed) return p;
+    const n = names[p.key];
+    return n?.id ? { ...p, id: n.id, nr: n.id, occ: n.occ || null, custom: true } : p;
+  });
 }

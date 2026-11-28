@@ -134,6 +134,7 @@ export class MapView {
       this.parcels.map((p) => {
         const f = new Feature(new Polygon(p.rings));
         f.set('occ', p.occ);
+        f.set('unnamed', !!p.unnamed && !p.custom);
         return f;
       }),
     );
@@ -145,6 +146,7 @@ export class MapView {
   }
 
   parcelStyle(f) {
+    if (f.get('unnamed')) return null; // obszar bez numeru – bez wypełnienia (podświetla się po dotknięciu)
     const occ = f.get('occ') || 'inne';
     return ((this._pstyles ||= {})[occ] ||= new Style({ fill: new Fill({ color: this.fillColor(occ) }) }));
   }
