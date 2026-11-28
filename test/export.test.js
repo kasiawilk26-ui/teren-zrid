@@ -56,7 +56,8 @@ describe('numeracja zdjęć', () => {
     expect(rows[2][4]).toBe(45);
     expect(rows[2][7]).toBe('zdjecia/Z002_180202_2_0002_10030-1.jpg');
     expect(rows[1][7]).toBe('DSC_0042');
-    expect(rows[1][8]).toBe('osobny aparat');
+    expect(rows[1][8]).toBe('osobny aparat (bez pliku)');
+    expect(rows[1][11]).toBe('DSC_0042');
   });
 });
 

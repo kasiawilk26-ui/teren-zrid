@@ -76,12 +76,12 @@ export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, 
   const save = async () => {
     if (!pos || !Number.isFinite(pos.e)) return say('Ustal położenie: z GPS albo wskaż na mapie.');
     if (source === 'tablet' && !blob && !rec?.hasImage) return say('Zrób zdjęcie albo wybierz „Osobny aparat” i wpisz numer zdjęcia.');
-    if (source === 'aparat' && !externalName.trim()) return say('Wpisz numer lub nazwę zdjęcia z aparatu.');
     const h = heading.trim() === '' ? null : ((parseFloat(heading.replace(',', '.')) % 360) + 360) % 360;
     if (heading.trim() !== '' && !Number.isFinite(h)) return say('Kierunek: wpisz liczbę stopni 0–359.');
     setBusy(true);
     try {
       const out = {
+        ...(rec || {}), // zachowuje m.in. originalName / stationId zdjęć z aparatu
         id: rec?.id || newId(),
         date: fromLocalInput(date),
         parcel: parcel.trim(),
@@ -128,8 +128,12 @@ export function PhotoForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, 
         </div>
       ) : (
         <div className="field">
-          <label>Numer / nazwa zdjęcia z aparatu</label>
-          <input value={externalName} onChange={(e) => setExternalName(e.target.value)} placeholder="np. DSC_0042" />
+          <label>Numer / nazwa zdjęcia z aparatu (opcjonalnie)</label>
+          <input value={externalName} onChange={(e) => setExternalName(e.target.value)} placeholder="np. DSC_0042 albo 42" />
+          <small className="muted">
+            To jest <b>stanowisko</b>. Zapisuje punkt, kierunek, działkę, opis i godzinę. Pliki z aparatu przypiszesz później
+            w „📥 Z aparatu”: po godzinie zdjęcia (EXIF) albo po tym numerze.
+          </small>
         </div>
       )}
 

@@ -7,6 +7,7 @@ import { allParcelIds } from './lib/geo.js';
 import { PhotoForm } from './components/PhotoForm.jsx';
 import { NoteForm } from './components/NoteForm.jsx';
 import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
+import { CameraImportPanel } from './components/CameraImport.jsx';
 
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
 
@@ -238,6 +239,12 @@ export default function App() {
     mapRef.current.setMark(null);
     say('Usunięto notatkę.');
   };
+  const importCameraPhotos = async (items) => {
+    const saved = [];
+    for (const { rec, file } of items) saved.push(await store.savePhoto(rec, file));
+    const ids = new Set(saved.map((s) => s.id));
+    setPhotos((ps) => [...ps.filter((p) => !ids.has(p.id)), ...saved]);
+  };
   const clearAll = async () => {
     await store.clearCollected();
     setPhotos([]);
@@ -292,6 +299,7 @@ export default function App() {
         <button className={panel === 'list' ? 'on' : ''} onClick={() => openPanel('list')}>
           📋 Zebrane <span className="badge">{photos.length + notes.length}</span>
         </button>
+        <button className={panel === 'camera' ? 'on' : ''} onClick={() => openPanel('camera')}>📥 Z aparatu</button>
         <button className={panel === 'export' ? 'on' : ''} onClick={() => openPanel('export')}>📦 Eksport</button>
       </header>
 
@@ -373,6 +381,15 @@ export default function App() {
                 setPanel(null);
                 setEditing({ type, rec: photos.find((p) => p.id === r.id) || notes.find((n) => n.id === r.id) });
               }}
+              onClose={() => setPanel(null)}
+            />
+          )}
+          {!editing && panel === 'camera' && (
+            <CameraImportPanel
+              photos={photos}
+              labels={Object.fromEntries(labeled.photos.map((p) => [p.id, p.label]))}
+              onImported={importCameraPhotos}
+              say={say}
               onClose={() => setPanel(null)}
             />
           )}

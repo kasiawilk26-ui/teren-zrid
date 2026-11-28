@@ -89,7 +89,7 @@ export function prepareNotes(notes) {
 const POS = { gps: 'GPS', mapa: 'wskazane na mapie', dzialka: 'przy numerze działki' };
 
 export function photoRows(photos) {
-  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]'];
+  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu'];
   return [
     head,
     ...photos.map((p) => [
@@ -101,9 +101,10 @@ export function photoRows(photos) {
       p.description || '',
       fmtDate(p.date),
       p.file ? `zdjecia/${p.file}` : p.cameraName,
-      p.hasImage ? 'tablet' : 'osobny aparat',
+      p.hasImage ? (p.originalName ? 'osobny aparat' : 'tablet') : 'osobny aparat (bez pliku)',
       POS[p.posSource] || '',
       Number.isFinite(p.accuracy) ? Math.round(p.accuracy * 10) / 10 : '',
+      p.originalName || (p.hasImage ? '' : p.cameraName),
     ]),
   ];
 }
@@ -272,7 +273,7 @@ function buildExportFiles({ photos, notes, crs, drawingName, now = new Date() })
   const ph = preparePhotos(photos);
   const nt = prepareNotes(notes);
   const xlsx = buildXlsx([
-    { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 14, 18, 12] },
+    { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22] },
     { name: 'Notatki', rows: noteRows(nt), widths: [6, 28, 13, 13, 14, 50, 17, 18, 12] },
     {
       name: 'Info',
