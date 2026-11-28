@@ -39,6 +39,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   // Ostatnio wpisany numer zdjęcia z aparatu – podpowiedź następnego (+1).
   useEffect(() => {
     getSetting('lastCameraNo', '').then(setLastNo);
+    // Nowe zdjęcie zaczyna od źródła wybranego ostatnio (np. stale „Osobny aparat”).
+    if (isNew) getSetting('photoSource', 'tablet').then((s) => s === 'aparat' && setSource('aparat'));
   }, []);
   useEffect(() => {
     if (isNew && source === 'aparat' && !externalName && lastNo) setExternalName(nextPhotoNumber(lastNo));
@@ -162,10 +164,10 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     <div className="panel form">
       <PanelHead title={isNew ? 'Nowe zdjęcie' : 'Zdjęcie'} onClose={onCancel} />
       <div className="seg">
-        <button type="button" className={source === 'tablet' ? 'on' : ''} onClick={() => setSource('tablet')}>
+        <button type="button" className={source === 'tablet' ? 'on' : ''} onClick={() => (setSource('tablet'), setSetting('photoSource', 'tablet'))}>
           Aparat tabletu
         </button>
-        <button type="button" className={source === 'aparat' ? 'on' : ''} onClick={() => setSource('aparat')}>
+        <button type="button" className={source === 'aparat' ? 'on' : ''} onClick={() => (setSource('aparat'), setSetting('photoSource', 'aparat'))}>
           Osobny aparat
         </button>
       </div>
