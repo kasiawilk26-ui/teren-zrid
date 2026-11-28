@@ -620,3 +620,7 @@ small.info {
   min-height: 0;
   padding: 0;
 }
+.next-shot {
+  background: #0d47a1;
+  border-color: #0d47a1;
+}

@@ -8,16 +8,16 @@ import { parcelLocation } from '../lib/geo.js';
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
-  const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : 'tablet');
+  const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : preset?.source || 'tablet');
   const [blob, setBlob] = useState(null);
   const [preview, setPreview] = useState('');
   const [externalName, setExternalName] = useState(rec?.externalName || '');
   const [pos, setPos] = useState(() =>
-    rec && Number.isFinite(rec.e) ? { e: rec.e, n: rec.n, src: rec.posSource, acc: rec.accuracy } : null,
+    rec && Number.isFinite(rec.e) ? { e: rec.e, n: rec.n, src: rec.posSource, acc: rec.accuracy } : preset?.pos || null,
   );
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
-  const [description, setDescription] = useState(rec?.description || '');
+  const [description, setDescription] = useState(rec?.description || preset?.description || '');
   const [date, setDate] = useState(toLocalInput(rec?.date));
   const [live, setLive] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
 
   // Nowe zdjęcie: od razu pozycja z GPS (jeśli włączony / włącz go).
   useEffect(() => {
-    if (!isNew) return;
+    if (!isNew || preset?.pos) return; // kolejne ujęcie: punkt z poprzedniego
     if (gps) setPos({ e: gps.e, n: gps.n, src: 'gps', acc: gps.accuracy });
     else {
       startGps();
@@ -89,7 +89,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     if (gps && (!pos || pos.waiting || pos.src === 'gps')) setPos({ e: gps.e, n: gps.n, src: 'gps', acc: gps.accuracy });
   };
 
-  const save = async () => {
+  // next = true: po zapisie od razu kolejne ujęcie z tego samego miejsca (ta sama działka, punkt i opis).
+  const save = async (next = false) => {
     let p = pos && Number.isFinite(pos.e) ? pos : null;
     // Numery z osobnego aparatu można przypiąć samą działką – punkt w miejscu numeru działki.
     if (!p && source === 'aparat' && parcel.trim()) {
@@ -111,7 +112,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     try {
       if (numbers.list.length) {
         const last = numbers.list[numbers.list.length - 1];
-        setSetting('lastCameraNo', last);
+        await setSetting('lastCameraNo', last);
       }
       if (isNew && source === 'aparat' && numbers.list.length > 1) {
         // Zakres / lista: osobny wpis dla każdego numeru (kolejność zachowana przez sekundy w dacie).
@@ -133,7 +134,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           mime: '',
           updated: new Date().toISOString(),
         }));
-        await onSaveMany(recs);
+        await onSaveMany(recs, next ? { parcel: parcel.trim(), pos: p, description: description.trim(), source } : null);
         return;
       }
       const out = {
@@ -154,7 +155,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         mime: source === 'tablet' ? blob?.type || rec?.mime || 'image/jpeg' : '',
         updated: new Date().toISOString(),
       };
-      await onSave(out, source === 'tablet' ? blob : null);
+      await onSave(out, source === 'tablet' ? blob : null, next ? { parcel: parcel.trim(), pos: p, description: description.trim(), source } : null);
     } finally {
       setBusy(false);
     }
@@ -162,7 +163,12 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
 
   return (
     <div className="panel form">
-      <PanelHead title={isNew ? 'Nowe zdjęcie' : 'Zdjęcie'} onClose={onCancel} />
+      <PanelHead title={isNew ? (preset?.pos ? 'Kolejne ujęcie' : 'Nowe zdjęcie') : 'Zdjęcie'} onClose={onCancel} />
+      {isNew && preset?.pos && (
+        <p className="info small">
+          To samo miejsce, działka i opis co w poprzednim zdjęciu. Zmień <b>kierunek</b> (np. „Z kompasu”) i ewentualnie opis.
+        </p>
+      )}
       <div className="seg">
         <button type="button" className={source === 'tablet' ? 'on' : ''} onClick={() => (setSource('tablet'), setSetting('photoSource', 'tablet'))}>
           Aparat tabletu
@@ -256,8 +262,13 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
 
+      {isNew && (
+        <button className="primary big next-shot" disabled={busy} onClick={() => save(true)}>
+          ↻ Zapisz i kolejne ujęcie z tego miejsca
+        </button>
+      )}
       <div className="actions">
-        <button className="primary big" disabled={busy} onClick={save}>
+        <button className="primary big" disabled={busy} onClick={() => save(false)}>
           Zapisz
         </button>
         <button onClick={onCancel}>Anuluj</button>

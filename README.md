@@ -32,6 +32,9 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Następny numer podpowiada się sam (+1 od ostatnio wpisanego), a przycisk **+1** dodaje kolejny.
   Punkt jest opcjonalny: bez niego numery trafiają w miejsce numeru działki na rysunku.
   Bezpośrednie połączenie z aparatem po Wi-Fi poczeka, aż będzie znany model aparatu (wymaga aplikacji Android).
+- **Kilka ujęć jednej działki z różnych stron**: przycisk **↻ Zapisz i kolejne ujęcie z tego miejsca** zapisuje zdjęcie
+  i od razu otwiera następne z tą samą działką, punktem i opisem oraz z kolejnym numerem (+1). Wystarczy ustawić nowy kierunek.
+  Opis wpisujesz raz, a trafia do każdego ujęcia.
 - **Numery zdjęć z galerii tabletu**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
   Aparat połączony z tabletem przesyła zdjęcia do galerii aplikacją producenta (Camera Connect, SnapBridge itp.).
   Aplikacja terenowa odczytuje z nich nazwę pliku i godzinę (EXIF), nic nie kopiuje i nie łączy się z aparatem bezpośrednio. Przebieg pracy:

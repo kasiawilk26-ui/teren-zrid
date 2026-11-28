@@ -273,20 +273,26 @@ export default function App() {
   }, [photos, notes, editing, picking]);
 
   // ---------- zapis rekordów ----------
-  const savePhoto = async (rec, blob) => {
+  // next: dane do kolejnego ujęcia z tego samego miejsca (formularz otwiera się od nowa)
+  const afterPhotoSave = (next) => {
+    if (next) setEditing({ type: 'photo', rec: null, preset: next, key: Date.now() });
+    else {
+      setEditing(null);
+      mapRef.current.setMark(null);
+    }
+  };
+  const savePhoto = async (rec, blob, next) => {
     const saved = await store.savePhoto(rec, blob);
     setPhotos((ps) => [...ps.filter((p) => p.id !== saved.id), saved]);
-    setEditing(null);
-    mapRef.current.setMark(null);
-    say('Zapisano zdjęcie.');
+    afterPhotoSave(next);
+    say(next ? 'Zapisano. Kolejne ujęcie z tego miejsca.' : 'Zapisano zdjęcie.');
   };
-  const savePhotos = async (recs) => {
+  const savePhotos = async (recs, next) => {
     const saved = [];
     for (const r of recs) saved.push(await store.savePhoto(r, null));
     const ids = new Set(saved.map((s) => s.id));
     setPhotos((ps) => [...ps.filter((p) => !ids.has(p.id)), ...saved]);
-    setEditing(null);
-    mapRef.current.setMark(null);
+    afterPhotoSave(next);
     say(`Zapisano numery zdjęć: ${saved.length}.`);
   };
   const removePhoto = async (id) => {
@@ -456,7 +462,7 @@ export default function App() {
 
         <aside className="side" style={{ display: sidebarOpen ? undefined : 'none' }}>
           {editing?.type === 'photo' && (
-            <PhotoForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={savePhoto} onSaveMany={savePhotos} onDelete={removePhoto} {...formProps} />
+            <PhotoForm key={editing.rec?.id || 'new-' + (editing.key || 0)} rec={editing.rec} onSave={savePhoto} onSaveMany={savePhotos} onDelete={removePhoto} {...formProps} />
           )}
           {editing?.type === 'note' && (
             <NoteForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={saveNote} onDelete={removeNote} {...formProps} />
