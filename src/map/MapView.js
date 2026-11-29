@@ -338,45 +338,71 @@ export class MapView {
     this.recordSource.addFeatures(feats);
   }
 
+  /**
+   * Styl znacznika zdjęcia/notatki. Style są wielokrotnego użytku (pamięć podręczna wg koloru i kierunku),
+   * a przy oddaleniu (> 2,5 m/px) rysowana jest tylko mała kropka – tysiące wpisów nie spowalniają mapy.
+   */
   recordStyle(f, res) {
     const r = f.get('r');
     const isPhoto = f.get('rec').type === 'photo';
     const color = isPhoto ? photoColor(r.color)?.hex || DEFAULT_PHOTO_COLOR.hex : '#2e7d32';
+    const c = (this._rstyles ||= new globalThis.Map());
+    const get = (key, make) => {
+      let s = c.get(key);
+      if (!s) c.set(key, (s = make()));
+      return s;
+    };
+    if (res > 2.5) {
+      return get(`far|${isPhoto}|${color}`, () =>
+        isPhoto
+          ? new Style({ image: new CircleStyle({ radius: 4, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 1 }) }) })
+          : new Style({ image: new RegularShape({ points: 4, radius: 5, angle: Math.PI / 4, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 1 }) }) }),
+      );
+    }
     const styles = [];
     if (isPhoto && Number.isFinite(r.heading)) {
-      const a = (r.heading * Math.PI) / 180;
+      const h = Math.round(r.heading);
       styles.push(
-        new Style({
-          image: new RegularShape({
-            points: 3,
-            radius: 9,
-            rotation: a,
-            rotateWithView: true, // kierunek geograficzny także przy obróconej mapie
-            // przesunięcie obraca się razem z kształtem → [0, 15] = 15 px w kierunku zdjęcia
-            displacement: [0, 15],
-            fill: new Fill({ color }),
-            stroke: new Stroke({ color: '#fff', width: 1.5 }),
-          }),
+        get(`arrow|${color}|${h}`, () => {
+          const a = (h * Math.PI) / 180;
+          return new Style({
+            image: new RegularShape({
+              points: 3,
+              radius: 9,
+              rotation: a,
+              rotateWithView: true, // kierunek geograficzny także przy obróconej mapie
+              // przesunięcie obraca się razem z kształtem → [0, 15] = 15 px w kierunku zdjęcia
+              displacement: [0, 15],
+              fill: new Fill({ color }),
+              stroke: new Stroke({ color: '#fff', width: 1.5 }),
+            }),
+          });
         }),
       );
     }
     styles.push(
-      new Style({
-        image: isPhoto
-          ? new CircleStyle({ radius: 8, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) })
-          : new RegularShape({ points: 4, radius: 10, angle: Math.PI / 4, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
-        text:
-          res < 1.5
-            ? new Text({
-                text: r.label || '',
-                offsetY: -18,
-                font: 'bold 13px Roboto, Arial, sans-serif',
-                fill: new Fill({ color }),
-                stroke: new Stroke({ color: '#fff', width: 3 }),
-              })
-            : undefined,
-      }),
+      get(`dot|${isPhoto}|${color}`, () =>
+        new Style({
+          image: isPhoto
+            ? new CircleStyle({ radius: 8, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) })
+            : new RegularShape({ points: 4, radius: 10, angle: Math.PI / 4, fill: new Fill({ color }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+        }),
+      ),
     );
+    // etykieta Z00x / N00x tylko przy dużym przybliżeniu (wtedy na ekranie jest mało znaczników)
+    if (res < 1.5 && r.label) {
+      styles.push(
+        new Style({
+          text: new Text({
+            text: r.label,
+            offsetY: -18,
+            font: 'bold 13px Roboto, Arial, sans-serif',
+            fill: new Fill({ color }),
+            stroke: new Stroke({ color: '#fff', width: 3 }),
+          }),
+        }),
+      );
+    }
     return styles;
   }
 

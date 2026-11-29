@@ -294,18 +294,30 @@ function Thumb({ id }) {
 
 export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
   const [tab, setTab] = useState('photos');
-  const items = (tab === 'photos' ? photos : notes).slice().reverse();
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(100);
+  // Najnowsze na górze; przy tysiącach wpisów pokazujemy po 100 (szybkie otwieranie na tablecie).
+  const all = useMemo(() => {
+    const src = (tab === 'photos' ? photos : notes).slice().reverse();
+    const s = q.trim().toLowerCase();
+    if (!s) return src;
+    return src.filter((r) =>
+      [r.label, r.parcel, r.externalName, r.description, r.kind].some((v) => String(v || '').toLowerCase().includes(s)),
+    );
+  }, [tab, photos, notes, q]);
+  const items = all.slice(0, limit);
   return (
     <div className="panel">
       <PanelHead title="Zebrane w terenie" onClose={onClose} />
       <div className="seg">
-        <button className={tab === 'photos' ? 'on' : ''} onClick={() => setTab('photos')}>
+        <button className={tab === 'photos' ? 'on' : ''} onClick={() => (setTab('photos'), setLimit(100))}>
           Zdjęcia ({photos.length})
         </button>
-        <button className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>
+        <button className={tab === 'notes' ? 'on' : ''} onClick={() => (setTab('notes'), setLimit(100))}>
           Notatki ({notes.length})
         </button>
       </div>
+      <input type="search" value={q} onChange={(e) => (setQ(e.target.value), setLimit(100))} placeholder="szukaj: działka, numer zdjęcia, opis" />
       {!items.length && <p className="muted">Brak wpisów.</p>}
       <ul className="records">
         {items.map((r) => (
@@ -327,6 +339,11 @@ export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
           </li>
         ))}
       </ul>
+      {all.length > items.length && (
+        <button onClick={() => setLimit((l) => l + 100)}>
+          Pokaż więcej ({items.length} z {all.length})
+        </button>
+      )}
     </div>
   );
 }

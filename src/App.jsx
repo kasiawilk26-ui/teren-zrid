@@ -312,6 +312,20 @@ export default function App() {
     mapRef.current.highlightParcel(null);
   };
   // Zdjęcia i notatki przypisane do zaznaczonej działki (po TERYT, numerze lub numerze przed podziałem).
+  // Indeks wpisów wg działki – karta działki nie przegląda tysięcy wpisów przy każdym dotknięciu.
+  const recordsByParcel = useMemo(() => {
+    const idx = (list) => {
+      const m = new Map();
+      for (const r of list) {
+        const k = String(r.parcel || '').trim();
+        if (!k) continue;
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(r);
+      }
+      return m;
+    };
+    return { photos: idx(labeled.photos), notes: idx(labeled.notes) };
+  }, [labeled]);
   const parcelRecords = useMemo(() => {
     if (!selParcel?.id) return { photos: [], notes: [] };
     const ids = new Set(
@@ -319,9 +333,9 @@ export default function App() {
         .flatMap((v) => String(v || '').split(', '))
         .filter(Boolean),
     );
-    const mine = (r) => ids.has(String(r.parcel || '').trim());
-    return { photos: labeled.photos.filter(mine), notes: labeled.notes.filter(mine) };
-  }, [selParcel, labeled]);
+    const pick = (list) => [...ids].flatMap((id) => list.get(id) || []);
+    return { photos: pick(recordsByParcel.photos), notes: pick(recordsByParcel.notes) };
+  }, [selParcel, recordsByParcel]);
   // Strzałki kierunków zdjęć zaznaczonej działki (gdy nie jest otwarty formularz).
   useEffect(() => {
     if (editing || !mapRef.current) return;
