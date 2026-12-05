@@ -103,6 +103,36 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   - `zdjecia/Z001_<działka>.jpg`: nazwy takie same jak w Excelu.
   - `dane.json`: kopia zapasowa wszystkich wpisów.
 
+## Kopiowanie zdjęć do folderów działek (w biurze)
+
+Skrypt `scripts\kopiuj-zdjecia-do-dzialek.ps1` kopiuje zdjęcia przypisane w raporcie do folderu każdej działki.
+Uruchamia się go dwuklikiem na `scripts\kopiuj-zdjecia-do-dzialek.cmd` i wskazuje pliki w okienkach:
+
+1. **Raport**: ZIP z eksportu, rozpakowany folder eksportu (z `dane.json`) albo `zdjecia_….csv` z maila.
+2. **Folder zdjęć z aparatu**: przeszukiwany razem z podfolderami. Zdjęcia z tabletu są brane z ZIP-a.
+   Numer z aplikacji (`DSC_0042`) łączy się ze wszystkimi plikami o tej nazwie (np. `DSC_0042.JPG` i `.NEF`).
+   Sam numer (`0042`) też się dopasuje.
+3. **Plik ścieżek** (`.xlsx` lub `.csv`) z kolumnami **Działka** i **Folder**.
+   Rozpoznaje też kolumny z bazy protokołów: `ID DZIAŁKI` oraz `FolderPath` + `fileName`.
+   Jeśli w tym okienku klikniesz *Anuluj*, skrypt utworzy obok raportu wzór `sciezki_dzialek.csv` z działkami, które mają zdjęcia.
+   Wpisz w nim ścieżki i uruchom skrypt jeszcze raz.
+
+Zasady działania:
+
+- Skrypt tylko **kopiuje**, więc oryginały zostają na miejscu.
+- Nic nie jest nadpisywane. Ten sam plik, który już leży w folderze, jest pomijany, dlatego można uruchamiać skrypt wielokrotnie.
+  Inny plik o tej samej nazwie dostaje dopisek ` (2)`.
+- Skrypt nie zakłada brakujących folderów działek.
+- Przed kopiowaniem pyta o zgodę (T/N).
+- Wynik każdego zdjęcia zapisuje w `kopiowanie_zdjec_<data>.csv` obok raportu:
+  skopiowano, już jest, brak ścieżki, brak pliku, kilka plików o tej nazwie.
+
+Opcje przy uruchamianiu z PowerShella:
+
+- `-Proba`: pokazuje, co zostałoby skopiowane, ale niczego nie kopiuje.
+- `-Podfolder "zdjęcia teren"`: zapisuje zdjęcia w podfolderze folderu działki.
+- `-UtworzFoldery`: zakłada brakujące foldery działek.
+
 ## Instalacja na tablecie (Galaxy Tab S7 FE)
 
 GPS, kompas i instalacja aplikacji działają tylko pod adresem **https** (albo `localhost`).
