@@ -362,7 +362,10 @@ export default function App() {
   };
 
   // ---------- wskazywanie punktu na mapie ----------
-  const requestPick = useCallback((cb) => {
+  // msg: podpowiedź na pasku (np. „Dotknij miejsca, z którego robisz zdjęcie”)
+  const [pickMsg, setPickMsg] = useState('');
+  const requestPick = useCallback((cb, msg) => {
+    setPickMsg(msg || 'Dotknij mapy, aby wskazać punkt');
     setPicking(true);
     mapRef.current.setPickMode((coord, res) => {
       mapRef.current.setPickMode(null);
@@ -562,7 +565,7 @@ export default function App() {
 
         {picking && (
           <div className="pick-bar">
-            Dotknij mapy, aby wskazać punkt
+            {pickMsg}
             <button onClick={cancelPick}>Anuluj</button>
           </div>
         )}

@@ -81,9 +81,12 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
         <label>Opis</label>
         <textarea rows={5} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="np. ogrodzenie z siatki na podmurówce, ok. 25 m" />
         <QuickPhrases current={description} onPick={(p) => setDescription((d) => appendPhrase(d, p))} />
-        <button type="button" className="gen-btn" onClick={() => setShowGen(true)}>
-          📋 Opis z szablonu
-        </button>
+        {/* opis działki z szablonu – w notatce przypiętej do działki (np. z karty działki) */}
+        {parcel.trim() && (
+          <button type="button" className="gen-btn" onClick={() => setShowGen(true)}>
+            📋 Opis działki z szablonu
+          </button>
+        )}
         {showGen && (
           <DescGenerator
             onClose={() => setShowGen(false)}

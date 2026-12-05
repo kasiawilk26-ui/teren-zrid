@@ -29,7 +29,7 @@ export function fromLocalInput(s) {
 }
 
 /** Położenie: z GPS albo wskazane na mapie. pos = {e, n, src, acc} */
-export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional, drawing }) {
+export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional, drawing, onPicked, pickMsg }) {
   const parcels = drawing?.parcels;
   // Narożnik działki blisko punktu z GPS (zdjęcia robione zwykle z narożników).
   const corner = useMemo(
@@ -40,8 +40,11 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
     requestPick((c, res) => {
       // przyciąganie do narożnika w zasięgu ~palca (25 px na mapie)
       const k = nearestCorner(parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2)));
-      setPos(k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' });
-    });
+      const pt = k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' };
+      setPos(pt);
+      // np. formularz zdjęcia: od razu drugie wskazanie – fotografowana działka i kierunek
+      onPicked?.(pt);
+    }, pickMsg);
   useEffect(() => {
     setDraftMark(pos ? [pos.e, pos.n] : null);
   }, [pos, setDraftMark]);

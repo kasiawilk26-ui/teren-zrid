@@ -6,7 +6,6 @@ import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 import { parcelAt } from '../lib/parcels.js';
 import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
-import { DescGenerator } from './DescGenerator.jsx';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
@@ -22,7 +21,6 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
   const [description, setDescription] = useState(rec?.description || preset?.description || '');
-  const [showGen, setShowGen] = useState(false); // okno „Opis z szablonu”
   const [date, setDate] = useState(toLocalInput(rec?.date));
   // kolor znacznika na mapie (i w DXF); kolejne ujęcie dziedziczy kolor
   const [color, setColor] = useState(rec?.color || preset?.color || '');
@@ -65,26 +63,29 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const headingFromTap = useRef(false);
   const hasPoint = !!(pos && Number.isFinite(pos.e));
   const arrowLen = useRef(15);
-  const aimAt = (c) => {
-    if (!hasPoint) return;
-    const dE = c[0] - pos.e;
-    const dN = c[1] - pos.n;
+  // kierunek = azymut od miejsca zdjęcia (from) do wskazanego punktu na działce
+  const aimFrom = (from, c) => {
+    if (!from || !Number.isFinite(from.e)) return;
+    const dE = c[0] - from.e;
+    const dN = c[1] - from.n;
     if (Math.hypot(dE, dN) < 0.3) return;
     const az = ((Math.atan2(dE, dN) * 180) / Math.PI + 360) % 360;
     setHeading(String(Math.round(az)));
     arrowLen.current = Math.hypot(dE, dN); // strzałka do wskazanego punktu
     headingFromTap.current = true;
   };
-  const pickTarget = () =>
+  const aimAt = (c) => aimFrom(hasPoint ? pos : null, c);
+  // Wskazanie fotografowanej działki: ustawia działkę i kierunek. from – punkt zdjęcia
+  // (podawany wprost zaraz po wskazaniu miejsca, zanim stan formularza się odświeży).
+  const pickTarget = (from) =>
     requestPick((c) => {
       const p = parcelAt(drawing?.parcels, c[0], c[1]);
-      if (p) {
+      if (p?.id) {
         autoParcel.current = false;
         setParcel(p.id);
       }
-      aimAt(c);
-    });
-  // Strzałka kierunku na mapie – na żywo przy każdej zmianie punktu lub kierunku.
+      aimFrom(from || (hasPoint ? pos : null), c);
+    }, 'Teraz dotknij fotografowanej działki – ustawi się działka i kierunek zdjęcia');
   useEffect(() => {
     const h = heading.trim() === '' ? NaN : parseFloat(heading.replace(',', '.'));
     if (!hasPoint || !Number.isFinite(h)) {
@@ -298,6 +299,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         requestPick={requestPick}
         setDraftMark={setDraftMark}
         optional={source === 'aparat'}
+        pickMsg="Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)"
+        onPicked={(pt) => pickTarget(pt)}
         drawing={drawing}
       />
       {source === 'aparat' && <small className="muted">Bez punktu numery trafią w miejsce numeru działki na rysunku.</small>}
@@ -315,7 +318,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
             }}
             placeholder="np. 135"
           />
-          <button type="button" className="primary" disabled={!hasPoint} onClick={pickTarget}>
+          <button type="button" className="primary" disabled={!hasPoint} onClick={() => pickTarget()}>
             🎯 Wskaż na działce
           </button>
           <button
@@ -378,19 +381,6 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
             setDescription((d) => appendPhrase(d, p));
           }}
         />
-        <button type="button" className="gen-btn" onClick={() => setShowGen(true)}>
-          📋 Opis z szablonu
-        </button>
-        {showGen && (
-          <DescGenerator
-            onClose={() => setShowGen(false)}
-            onInsert={(txt, mode) => {
-              descAuto.current = false;
-              setDescription((d) => (mode === "append" && d.trim() ? d.trim() + "\n" + txt : txt));
-              setShowGen(false);
-            }}
-          />
-        )}
       </div>
       <div className="field">
         <label>Data</label>

@@ -34,7 +34,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **📧 Wysyłka mailem**: okno „Udostępnij” z dołączonymi `zdjecia_….csv` i `notatki_….csv` (Excel) oraz `teren_…_dxf.txt`
   (w biurze zmień końcówkę na .dxf dla EwMapy). Temat i treść są wpisane. Chrome nie pozwala dołączać ZIP ani XLSX,
   dlatego pełna paczka ZIP zapisuje się dodatkowo w Pobranych.
-- **📋 Opis z szablonu** (formularz zdjęcia i notatki): generator opisu działki przeniesiony z pliku *szablony_opisow_dzialek.html*
+- **📋 Opis działki z szablonu** (tylko w notatce przypiętej do działki, np. dotknij działki, potem 📝 Notatka): generator opisu działki przeniesiony z pliku *szablony_opisow_dzialek.html*
   (opisy.xlsx, Domaradz–Lutcza). Ma 5 części: sposób użytkowania (Całość / Działkę / Część działki stanowi… + użytek),
   elementy zagospodarowania („zlokalizowano…”, z rodzajem), dostęp do drogi, wody i drogi w obrębie działki oraz uwagi.
   Opis składa się na żywo, a **Wstaw opis** albo **Dopisz do opisu** przenosi go do pola *Opis*. Ostatnie ustawienia są zapamiętywane,
@@ -62,7 +62,8 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Punkt jest opcjonalny: bez niego numery trafiają w miejsce numeru działki na rysunku.
   Bezpośrednie połączenie z aparatem po Wi-Fi poczeka, aż będzie znany model aparatu (wymaga aplikacji Android).
 - **Zdjęcia z narożnika kilku działek** (typowa praca w terenie):
-  1. *Wskaż na mapie* miejsce, z którego robisz zdjęcia. Punkt przyciąga się do najbliższego **narożnika działki**
+  1. *Wskaż na mapie*: **pierwsze dotknięcie** to miejsce, z którego robisz zdjęcia (przyciąga się do najbliższego **narożnika działki**),
+     **drugie dotknięcie** (od razu, bez dodatkowego przycisku) to fotografowana działka, z której biorą się działka i kierunek ze strzałką.
      (przycisk *bez przyciągania* to cofa). Przy pozycji z GPS jest przycisk **⌖ Na narożnik (x m)**.
   2. **🎯 Wskaż na działce**: dotknij fotografowanej działki. Ustawiają się wtedy **działka i kierunek** (azymut od narożnika do wskazanego punktu).
      Przy otwartym formularzu wystarczy też zwykłe dotknięcie działki na mapie. Kompas jest opcją dodatkową.
