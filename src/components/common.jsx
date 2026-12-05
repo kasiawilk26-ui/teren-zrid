@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { getSetting, setSetting } from '../lib/store.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { nearestParcels } from '../lib/geo.js';
 import { parcelAt, nearestCorner, parcelInDirection } from '../lib/parcels.js';
 
@@ -29,7 +30,7 @@ export function fromLocalInput(s) {
 }
 
 /** Położenie: z GPS albo wskazane na mapie. pos = {e, n, src, acc} */
-export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional, drawing, onPicked, pickMsg }) {
+export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, setDraftMark, optional, drawing, onPicked, pickMsg, snap = false }) {
   const parcels = drawing?.parcels;
   // Narożnik działki blisko punktu z GPS (zdjęcia robione zwykle z narożników).
   const corner = useMemo(
@@ -39,7 +40,7 @@ export function LocationField({ pos, setPos, gps, gpsOn, startGps, requestPick, 
   const pick = () =>
     requestPick((c, res) => {
       // przyciąganie do narożnika w zasięgu ~palca (25 px na mapie)
-      const k = nearestCorner(parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2)));
+      const k = snap ? nearestCorner(parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2))) : null;
       const pt = k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' };
       setPos(pt);
       // np. formularz zdjęcia: od razu drugie wskazanie – fotografowana działka i kierunek
@@ -193,4 +194,17 @@ export function ParcelField({ value, setValue, drawing, pos, parcelIds, autoRef,
       )}
     </div>
   );
+}
+
+/** Przyciąganie wskazanego miejsca do narożnika działki – domyślnie wyłączone, zapamiętywane. */
+export function useSnapCorner() {
+  const [snap, setSnap] = useState(false);
+  useEffect(() => {
+    getSetting('snapCorner', false).then(setSnap);
+  }, []);
+  const set = (v) => {
+    setSnap(v);
+    setSetting('snapCorner', v);
+  };
+  return [snap, set];
 }

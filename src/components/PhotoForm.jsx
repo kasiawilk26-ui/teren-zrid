@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput } from './common.jsx';
+import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput, useSnapCorner } from './common.jsx';
 import { watchCompass } from '../lib/sensors.js';
 import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
@@ -225,14 +225,16 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     }
   };
 
+  const [snap, setSnap] = useSnapCorner();
+  const placeMsg = snap ? 'Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)' : 'Dotknij miejsca, z którego robisz zdjęcie';
   // ---- szybka praca w terenie: miejsce (narożnik) → fotografowana działka, jedno po drugim ----
   const pickPlace = () =>
     requestPick((c, res) => {
-      const k = nearestCorner(drawing?.parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2)));
+      const k = snap ? nearestCorner(drawing?.parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2))) : null;
       const pt = k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' };
       setPos(pt);
       pickTarget(pt);
-    }, 'Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)');
+    }, placeMsg);
   // Nowe zdjęcie z osobnego aparatu: od razu tryb wskazywania (kolejne ujęcie – od razu działka).
   const autoStarted = useRef(false);
   useEffect(() => {
@@ -355,10 +357,16 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           requestPick={requestPick}
           setDraftMark={setDraftMark}
           optional={source === 'aparat'}
-          pickMsg="Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)"
+          pickMsg={placeMsg}
+          snap={snap}
           onPicked={(pt) => pickTarget(pt)}
           drawing={drawing}
         />
+
+        <label className="check">
+          <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />
+          Przyciągaj wskazane miejsce do narożnika działki
+        </label>
 
         <div className="field">
           <label>Kierunek zdjęcia [°] (0 = północ, 90 = wschód)</label>

@@ -23,7 +23,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
 - **Szybkie zdjęcie (osobny aparat)**: 📷 Zdjęcie od razu przechodzi w tryb wskazywania.
-  1) dotknij miejsca, z którego robisz zdjęcie (narożnik), 2) dotknij fotografowanej działki, 3) **✓ Zapisz i następne zdjęcie**.
+  1) dotknij miejsca, z którego robisz zdjęcie (punkt zostaje dokładnie tam, gdzie dotkniesz; przyciąganie do narożnika można włączyć w ⚙ Więcej opcji), 2) dotknij fotografowanej działki, 3) **✓ Zapisz i następne zdjęcie**.
   Numer zwiększa się sam (+1), a następne zdjęcie od razu czeka na dotknięcie kolejnej działki z tego samego miejsca
   (inne miejsce: *Anuluj* na pasku, potem 📍 *Wskaż na mapie*). Formularz zdjęcia nie ma pola opisu: opis działki wpisujesz
   w **📝 Notatce** działki, a w eksporcie (Excel, DXF) każde zdjęcie dostaje opis z notatki swojej działki.
