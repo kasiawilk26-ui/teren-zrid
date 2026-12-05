@@ -6,6 +6,7 @@ import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 import { parcelAt } from '../lib/parcels.js';
 import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
+import { DescGenerator } from './DescGenerator.jsx';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
@@ -21,6 +22,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
   const [description, setDescription] = useState(rec?.description || preset?.description || '');
+  const [showGen, setShowGen] = useState(false); // okno „Opis z szablonu”
   const [date, setDate] = useState(toLocalInput(rec?.date));
   // kolor znacznika na mapie (i w DXF); kolejne ujęcie dziedziczy kolor
   const [color, setColor] = useState(rec?.color || preset?.color || '');
@@ -376,6 +378,19 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
             setDescription((d) => appendPhrase(d, p));
           }}
         />
+        <button type="button" className="gen-btn" onClick={() => setShowGen(true)}>
+          📋 Opis z szablonu
+        </button>
+        {showGen && (
+          <DescGenerator
+            onClose={() => setShowGen(false)}
+            onInsert={(txt, mode) => {
+              descAuto.current = false;
+              setDescription((d) => (mode === "append" && d.trim() ? d.trim() + "\n" + txt : txt));
+              setShowGen(false);
+            }}
+          />
+        )}
       </div>
       <div className="field">
         <label>Data</label>

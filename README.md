@@ -34,6 +34,11 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **📧 Wysyłka mailem**: okno „Udostępnij” z dołączonymi `zdjecia_….csv` i `notatki_….csv` (Excel) oraz `teren_…_dxf.txt`
   (w biurze zmień końcówkę na .dxf dla EwMapy). Temat i treść są wpisane. Chrome nie pozwala dołączać ZIP ani XLSX,
   dlatego pełna paczka ZIP zapisuje się dodatkowo w Pobranych.
+- **📋 Opis z szablonu** (formularz zdjęcia i notatki): generator opisu działki przeniesiony z pliku *szablony_opisow_dzialek.html*
+  (opisy.xlsx, Domaradz–Lutcza). Ma 5 części: sposób użytkowania (Całość / Działkę / Część działki stanowi… + użytek),
+  elementy zagospodarowania („zlokalizowano…”, z rodzajem), dostęp do drogi, wody i drogi w obrębie działki oraz uwagi.
+  Opis składa się na żywo, a **Wstaw opis** albo **Dopisz do opisu** przenosi go do pola *Opis*. Ostatnie ustawienia są zapamiętywane,
+  bo sąsiednie działki mają zwykle podobny opis. W polu drogi jest podpowiedź „ekspresowej S19”.
 - **Gotowe opisy** pod polem *Opis* (zdjęcia i notatki): dotknięcie dokleja frazę, np. „Ogrodzenie z siatki, brama wjazdowa”.
   Przycisk **✎ lista** pozwala dodać własną frazę (także obecny opis) albo usunąć zbędne. *Domyślne* przywraca listę początkową.
   Lista jest zapamiętana na tablecie. To wygodniejsze niż dyktowanie, które w terenie myli słowa.

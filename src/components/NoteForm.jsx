@@ -3,6 +3,7 @@ import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput } f
 import { parcelLocation } from '../lib/geo.js';
 import { newId } from '../lib/store.js';
 import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
+import { DescGenerator } from './DescGenerator.jsx';
 
 export const NOTE_KINDS = ['ogrodzenie', 'drzewa', 'budynek', 'uprawy', 'inne'];
 
@@ -15,6 +16,7 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
   const [kind, setKind] = useState(rec?.kind || 'ogrodzenie');
   const [customKind, setCustomKind] = useState(rec && !NOTE_KINDS.includes(rec.kind) ? rec.kind : '');
   const [description, setDescription] = useState(rec?.description || '');
+  const [showGen, setShowGen] = useState(false); // okno „Opis z szablonu”
   const [date, setDate] = useState(toLocalInput(rec?.date));
   const autoParcel = useRef(isNew && !preset?.parcel);
 
@@ -77,8 +79,20 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
 
       <div className="field">
         <label>Opis</label>
-        <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="np. ogrodzenie z siatki na podmurówce, ok. 25 m" />
+        <textarea rows={5} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="np. ogrodzenie z siatki na podmurówce, ok. 25 m" />
         <QuickPhrases current={description} onPick={(p) => setDescription((d) => appendPhrase(d, p))} />
+        <button type="button" className="gen-btn" onClick={() => setShowGen(true)}>
+          📋 Opis z szablonu
+        </button>
+        {showGen && (
+          <DescGenerator
+            onClose={() => setShowGen(false)}
+            onInsert={(txt, mode) => {
+              setDescription((d) => (mode === "append" && d.trim() ? d.trim() + "\n" + txt : txt));
+              setShowGen(false);
+            }}
+          />
+        )}
       </div>
       <div className="field">
         <label>Data</label>
