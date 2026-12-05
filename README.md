@@ -22,6 +22,12 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Własne kolory i widoczność warstw** (🗂 Warstwy): każda grupa warstw ma kwadracik z kolorem; jego dotknięcie otwiera próbnik.
   Tak samo zmienisz kolory wypełnienia działek (pas, czasowe, pozostałe) i ich krycie. Przycisk *Kolory domyślne* przywraca kolory początkowe.
   Kolory i włączone warstwy zapamiętują się na tablecie, także po wczytaniu nowego DXF (warstwy są rozpoznawane po nazwie).
+- **Szybkie zdjęcie (osobny aparat)**: 📷 Zdjęcie od razu przechodzi w tryb wskazywania.
+  1) dotknij miejsca, z którego robisz zdjęcie (narożnik), 2) dotknij fotografowanej działki, 3) **✓ Zapisz i następne zdjęcie**.
+  Numer zwiększa się sam (+1), a następne zdjęcie od razu czeka na dotknięcie kolejnej działki z tego samego miejsca
+  (inne miejsce: *Anuluj* na pasku, potem 📍 *Wskaż na mapie*). Formularz zdjęcia nie ma pola opisu: opis działki wpisujesz
+  w **📝 Notatce** działki, a w eksporcie (Excel, DXF) każde zdjęcie dostaje opis z notatki swojej działki.
+  GPS, kompas, kolor, data i aparat tabletu są pod **⚙ Więcej opcji**.
 - **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),
   u góry nazwa rysunku oraz 📷 Zdjęcie i 📝 Notatka. Nic się nie chowa ani nie przewija.
 - **Obszary bez numeru** (np. druga część czasowego zajęcia w działce, gdzie rysunek ma numer tylko w jednym obszarze):

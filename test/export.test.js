@@ -170,3 +170,16 @@ describe('pliki do maila (CSV + DXF jako TXT)', async () => {
     expect(new TextDecoder('latin1').decode(f[2].data)).toContain('TEREN_ZDJECIA');
   });
 });
+
+describe('opis zdjęcia z notatki działki', async () => {
+  const { withParcelDescriptions } = await import('../src/lib/exporter.js');
+  it('bierze najnowszy opis z notatki tej działki; własny opis zdjęcia zostaje', () => {
+    const ph = [{ id: 'a', parcel: '10/1' }, { id: 'b', parcel: '10/1', description: 'własny' }, { id: 'c', parcel: '20' }];
+    const nt = [
+      { parcel: '10/1', date: '2026-12-01', description: 'stary' },
+      { parcel: '10/1', date: '2026-12-02', description: 'Ogród przydomowy, ogrodzenie z siatki.' },
+    ];
+    const out = withParcelDescriptions(ph, nt);
+    expect(out.map((p) => p.description)).toEqual(['Ogród przydomowy, ogrodzenie z siatki.', 'własny', undefined]);
+  });
+});

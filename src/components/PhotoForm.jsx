@@ -4,14 +4,16 @@ import { watchCompass } from '../lib/sensors.js';
 import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
-import { parcelAt } from '../lib/parcels.js';
-import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
+import { parcelAt, nearestCorner } from '../lib/parcels.js';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : preset?.source || 'tablet');
+  // źródło (aparat tabletu / osobny) wczytywane z ustawień – do tego czasu nie włączamy GPS
+  const [sourceReady, setSourceReady] = useState(!isNew || !!preset?.source);
+  const hasPointRef = useRef(false);
   const [blob, setBlob] = useState(null);
   const [preview, setPreview] = useState('');
   const [externalName, setExternalName] = useState(rec?.externalName || '');
@@ -20,7 +22,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   );
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
-  const [description, setDescription] = useState(rec?.description || preset?.description || '');
+  const [description] = useState(rec?.description || ''); // opis działki jest w notatce; tu tylko zachowany stary
   const [date, setDate] = useState(toLocalInput(rec?.date));
   // kolor znacznika na mapie (i w DXF); kolejne ujęcie dziedziczy kolor
   const [color, setColor] = useState(rec?.color || preset?.color || '');
@@ -28,31 +30,29 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   const [busy, setBusy] = useState(false);
   const liveRef = useRef(null);
   const autoParcel = useRef(isNew && !preset?.parcel);
-  // Opis jest jeden na działkę: przy nowym zdjęciu podpowiada się ostatni opis wybranej działki.
-  const descAuto = useRef(isNew && !preset?.description);
-  useEffect(() => {
-    if (!descAuto.current) return;
-    setDescription(parcelDescriptions[parcel.trim()] || '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parcel]);
   const fileRef = useRef(null);
 
   // Nowe zdjęcie: od razu pozycja z GPS (jeśli włączony / włącz go).
+  // Tylko przy zdjęciu aparatem tabletu – przy osobnym aparacie miejsce wskazuje się na mapie.
   useEffect(() => {
-    if (!isNew || preset?.pos) return; // kolejne ujęcie: punkt z poprzedniego
+    if (!isNew || !sourceReady || preset?.pos || source !== 'tablet' || hasPointRef.current) return; // kolejne ujęcie: punkt z poprzedniego
     if (gps) setPos({ e: gps.e, n: gps.n, src: 'gps', acc: gps.accuracy });
     else {
       startGps();
       setPos({ waiting: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [source, sourceReady]);
 
   // Ostatnio wpisany numer zdjęcia z aparatu – podpowiedź następnego (+1).
   useEffect(() => {
     getSetting('lastCameraNo', '').then(setLastNo);
     // Nowe zdjęcie zaczyna od źródła wybranego ostatnio (np. stale „Osobny aparat”).
-    if (isNew) getSetting('photoSource', 'tablet').then((s) => s === 'aparat' && setSource('aparat'));
+    if (isNew && !preset?.source)
+      getSetting('photoSource', 'tablet').then((s) => {
+        if (s === 'aparat') setSource('aparat');
+        setSourceReady(true);
+      });
   }, []);
   useEffect(() => {
     if (isNew && source === 'aparat' && !externalName && lastNo) setExternalName(nextPhotoNumber(lastNo));
@@ -62,6 +62,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   // Kierunek z dotknięcia: azymut od miejsca zdjęcia do wskazanego punktu na działce.
   const headingFromTap = useRef(false);
   const hasPoint = !!(pos && Number.isFinite(pos.e));
+  hasPointRef.current = hasPoint;
   const arrowLen = useRef(15);
   // kierunek = azymut od miejsca zdjęcia (from) do wskazanego punktu na działce
   const aimFrom = (from, c) => {
@@ -224,36 +225,49 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     }
   };
 
+  // ---- szybka praca w terenie: miejsce (narożnik) → fotografowana działka, jedno po drugim ----
+  const pickPlace = () =>
+    requestPick((c, res) => {
+      const k = nearestCorner(drawing?.parcels, c[0], c[1], Math.max(0.5, 25 * (res || 0.2)));
+      const pt = k ? { e: k.x, n: k.y, src: 'naroznik', raw: c } : { e: c[0], n: c[1], src: 'mapa' };
+      setPos(pt);
+      pickTarget(pt);
+    }, 'Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)');
+  // Nowe zdjęcie z osobnego aparatu: od razu tryb wskazywania (kolejne ujęcie – od razu działka).
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!isNew || autoStarted.current || source !== 'aparat' || !drawing) return;
+    autoStarted.current = true;
+    const t = setTimeout(() => (preset?.pos ? pickTarget(preset.pos) : pickPlace()), 80);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, drawing]);
+
+  const posLabel = !hasPoint
+    ? 'miejsce nie wskazane'
+    : pos.src === 'naroznik'
+      ? 'narożnik działki'
+      : pos.src === 'gps'
+        ? `GPS ±${Math.round(pos.acc ?? 0)} m`
+        : pos.src === 'dzialka'
+          ? 'przy numerze działki'
+          : 'miejsce z mapy';
+
   return (
     <div className="panel form">
-      <PanelHead title={isNew ? (preset?.pos ? 'Kolejne ujęcie' : 'Nowe zdjęcie') : 'Zdjęcie'} onClose={onCancel} />
-      {isNew && preset?.pos && (
-        <p className="info small">
-          Kolejne ujęcie z tego samego miejsca. Naciśnij <b>🎯 Wskaż na działce</b> albo dotknij następnej działki na mapie: działka i kierunek ustawią się same. Opis działki uzupełni się, jeśli już był wpisany.
-        </p>
-      )}
-      <div className="seg">
-        <button type="button" className={source === 'tablet' ? 'on' : ''} onClick={() => (setSource('tablet'), setSetting('photoSource', 'tablet'))}>
-          Aparat tabletu
-        </button>
-        <button type="button" className={source === 'aparat' ? 'on' : ''} onClick={() => (setSource('aparat'), setSetting('photoSource', 'aparat'))}>
-          Osobny aparat
-        </button>
-      </div>
+      <PanelHead title={isNew ? (preset?.pos ? 'Kolejne zdjęcie' : 'Nowe zdjęcie') : 'Zdjęcie'} onClose={onCancel} />
 
       {source === 'tablet' ? (
         <div className="field">
           <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
-          <div className="row">
-            <button type="button" className="primary big" onClick={() => fileRef.current.click()}>
-              📷 {preview ? 'Zrób ponownie' : 'Zrób zdjęcie'}
-            </button>
-          </div>
+          <button type="button" className="primary big" onClick={() => fileRef.current.click()}>
+            📷 {preview ? 'Zrób ponownie' : 'Zrób zdjęcie aparatem tabletu'}
+          </button>
           {preview && <img className="preview" src={preview} alt="podgląd zdjęcia" />}
         </div>
       ) : (
         <div className="field">
-          <label>{isNew ? 'Numer(y) zdjęć z aparatu' : 'Numer zdjęcia z aparatu'}</label>
+          <label>Numer zdjęcia</label>
           <div className="row nowrap">
             <input
               className="photo-no-input"
@@ -274,128 +288,39 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
               +1
             </button>
           </div>
-          {numbers.error ? (
-            <small className="error">{numbers.error}</small>
-          ) : numbers.list.length > 1 ? (
+          {numbers.error && <small className="error">{numbers.error}</small>}
+          {!numbers.error && numbers.list.length > 1 && (
             <small className="info">
-              Numerów: {numbers.list.length} ({numbers.list[0]} … {numbers.list[numbers.list.length - 1]}). Każdy dostanie osobny wiersz z tą samą
-              działką, punktem i opisem.
-            </small>
-          ) : (
-            <small className="muted">
-              {lastNo ? `Ostatnio: ${lastNo}. ` : ''}Jeden numer, zakres od–do (DSC_0123-0131 albo DSC_0123-31) albo kilka po przecinku. Numer można
-              też zostawić pusty i dopasować go później w „🔢 Z aparatu”.
+              Numerów: {numbers.list.length} ({numbers.list[0]} … {numbers.list[numbers.list.length - 1]})
             </small>
           )}
         </div>
       )}
 
-      <LocationField
-        pos={pos}
-        setPos={setPos}
-        gps={gps}
-        gpsOn={gpsOn}
-        startGps={startGps}
-        requestPick={requestPick}
-        setDraftMark={setDraftMark}
-        optional={source === 'aparat'}
-        pickMsg="Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)"
-        onPicked={(pt) => pickTarget(pt)}
-        drawing={drawing}
-      />
-      {source === 'aparat' && <small className="muted">Bez punktu numery trafią w miejsce numeru działki na rysunku.</small>}
-
       <div className="field">
-        <label>Kierunek zdjęcia [°] (0 = północ, 90 = wschód)</label>
-        <div className="row">
-          <input
-            className="num"
-            inputMode="decimal"
-            value={heading}
-            onChange={(e) => {
-              headingFromTap.current = false;
-              setHeading(e.target.value);
-            }}
-            placeholder="np. 135"
-          />
-          <button type="button" className="primary" disabled={!hasPoint} onClick={() => pickTarget()}>
-            🎯 Wskaż na działce
-          </button>
-          <button
-            type="button"
-            disabled={live === null}
-            onClick={() => {
-              headingFromTap.current = false;
-              setHeading(String(Math.round(liveRef.current)));
-            }}
-          >
-            🧭 Z kompasu
-          </button>
-          <span className="muted small">{live === null ? 'kompas niedostępny' : `teraz: ${Math.round(live)}°`}</span>
-        </div>
-        <small className="muted">
-          „🎯 Wskaż na działce”: dotknij punktu na fotografowanej działce. Działka i kierunek (od miejsca, w którym stoisz) ustawią się same.
-          Możesz też po prostu dotknąć działki na mapie.
-        </small>
-      </div>
-
-      <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} heading={heading} />
-
-      <div className="field">
-        <label>Kolor znacznika na mapie</label>
-        <div className="swatches">
-          {PHOTO_COLORS.map((c) => {
-            const on = (color || DEFAULT_PHOTO_COLOR.key) === c.key;
-            return (
-              <button
-                type="button"
-                key={c.key}
-                className={`swatch-btn ${on ? 'on' : ''}`}
-                style={{ background: c.hex }}
-                title={c.key}
-                aria-label={c.key}
-                onClick={() => setColor(c.key === DEFAULT_PHOTO_COLOR.key ? '' : c.key)}
-              >
-                {on ? '✓' : ''}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="field">
-        <label>Opis</label>
-        <textarea
-          rows={3}
-          value={description}
-          onChange={(e) => {
-            descAuto.current = false;
-            setDescription(e.target.value);
-          }}
-          placeholder="opis działki / co widać na zdjęciu"
-        />
-        <QuickPhrases
-          current={description}
-          onPick={(p) => {
-            descAuto.current = false;
-            setDescription((d) => appendPhrase(d, p));
-          }}
-        />
-      </div>
-      <div className="field">
-        <label>Data</label>
-        <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
-
-      {isNew && (
-        <button className="primary big next-shot" disabled={busy} onClick={() => save(true)}>
-          ↻ Zapisz i kolejne ujęcie z tego miejsca
+        <button type="button" className="primary big" onClick={pickPlace}>
+          📍 Wskaż na mapie: miejsce → działka
         </button>
-      )}
+        <div className="shot-summary">
+          <span>{posLabel}</span>
+          <span>
+            działka <b>{parcel || '—'}</b>
+          </span>
+          <span>
+            kierunek <b>{heading !== '' ? `${heading}°` : '—'}</b>
+          </span>
+        </div>
+      </div>
+
+      <button className="primary big next-shot" disabled={busy} onClick={() => save(isNew)}>
+        ✓ {isNew ? 'Zapisz i następne zdjęcie' : 'Zapisz'}
+      </button>
       <div className="actions">
-        <button className="primary big" disabled={busy} onClick={() => save(false)}>
-          Zapisz
-        </button>
+        {isNew && (
+          <button disabled={busy} onClick={() => save(false)}>
+            Zapisz i zakończ
+          </button>
+        )}
         <button onClick={onCancel}>Anuluj</button>
         {!isNew && (
           <button
@@ -408,6 +333,91 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           </button>
         )}
       </div>
+      <small className="muted">Opis działki wpisujesz w notatce: dotknij działki → 📝 Notatka.</small>
+
+      <details className="more">
+        <summary>⚙ Więcej opcji</summary>
+        <div className="seg">
+          <button type="button" className={source === 'aparat' ? 'on' : ''} onClick={() => (setSource('aparat'), setSetting('photoSource', 'aparat'))}>
+            Osobny aparat (numer)
+          </button>
+          <button type="button" className={source === 'tablet' ? 'on' : ''} onClick={() => (setSource('tablet'), setSetting('photoSource', 'tablet'))}>
+            Aparat tabletu
+          </button>
+        </div>
+
+        <LocationField
+          pos={pos}
+          setPos={setPos}
+          gps={gps}
+          gpsOn={gpsOn}
+          startGps={startGps}
+          requestPick={requestPick}
+          setDraftMark={setDraftMark}
+          optional={source === 'aparat'}
+          pickMsg="Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)"
+          onPicked={(pt) => pickTarget(pt)}
+          drawing={drawing}
+        />
+
+        <div className="field">
+          <label>Kierunek zdjęcia [°] (0 = północ, 90 = wschód)</label>
+          <div className="row">
+            <input
+              className="num"
+              inputMode="decimal"
+              value={heading}
+              onChange={(e) => {
+                headingFromTap.current = false;
+                setHeading(e.target.value);
+              }}
+              placeholder="np. 135"
+            />
+            <button type="button" disabled={!hasPoint} onClick={() => pickTarget()}>
+              🎯 Wskaż działkę
+            </button>
+            <button
+              type="button"
+              disabled={live === null}
+              onClick={() => {
+                headingFromTap.current = false;
+                setHeading(String(Math.round(liveRef.current)));
+              }}
+            >
+              🧭 Z kompasu
+            </button>
+            <span className="muted small">{live === null ? 'kompas niedostępny' : `teraz: ${Math.round(live)}°`}</span>
+          </div>
+        </div>
+
+        <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} heading={heading} />
+
+        <div className="field">
+          <label>Kolor znacznika na mapie</label>
+          <div className="swatches">
+            {PHOTO_COLORS.map((c) => {
+              const on = (color || DEFAULT_PHOTO_COLOR.key) === c.key;
+              return (
+                <button
+                  type="button"
+                  key={c.key}
+                  className={`swatch-btn ${on ? 'on' : ''}`}
+                  style={{ background: c.hex }}
+                  title={c.key}
+                  aria-label={c.key}
+                  onClick={() => setColor(c.key === DEFAULT_PHOTO_COLOR.key ? '' : c.key)}
+                >
+                  {on ? '✓' : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="field">
+          <label>Data</label>
+          <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+      </details>
     </div>
   );
 }

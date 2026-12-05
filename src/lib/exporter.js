@@ -277,7 +277,7 @@ export async function buildExportZipBlob({ getBytes, onProgress, ...opts }) {
 }
 
 function buildExportFiles({ photos, notes, crs, drawingName, now = new Date() }) {
-  const ph = preparePhotos(photos);
+  const ph = preparePhotos(withParcelDescriptions(photos, notes));
   const nt = prepareNotes(notes);
   const xlsx = buildXlsx([
     { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22, 12] },
@@ -340,7 +340,7 @@ export function toCsv(rows) {
  * @returns {Array<{name:string, type:string, data:Uint8Array|string}>}
  */
 export function buildMailFiles({ photos, notes, now = new Date() }) {
-  const ph = preparePhotos(photos);
+  const ph = preparePhotos(withParcelDescriptions(photos, notes));
   const nt = prepareNotes(notes);
   const stamp = exportFileName(now).replace(/^teren_|\.zip$/g, '');
   return [
@@ -348,4 +348,17 @@ export function buildMailFiles({ photos, notes, now = new Date() }) {
     { name: `notatki_${stamp}.csv`, type: 'text/csv', data: toCsv(noteRows(nt)) },
     { name: `teren_${stamp}_dxf.txt`, type: 'text/plain', data: buildDxfR12(ph, nt) },
   ];
+}
+
+/**
+ * Opis zdjęcia = opis działki z notatki (opis wpisuje się raz w notatce działki, nie przy każdym zdjęciu).
+ * Zdjęcie z własnym, wcześniej wpisanym opisem zachowuje go. Bierze najnowszą notatkę z opisem dla tej działki.
+ */
+export function withParcelDescriptions(photos, notes = []) {
+  const byParcel = new Map();
+  for (const n of [...notes].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
+    const k = String(n.parcel || '').trim();
+    if (k && n.description) byParcel.set(k, n.description);
+  }
+  return photos.map((p) => (p.description || !byParcel.has(String(p.parcel || '').trim()) ? p : { ...p, description: byParcel.get(String(p.parcel).trim()) }));
 }
