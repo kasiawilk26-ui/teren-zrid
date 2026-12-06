@@ -103,13 +103,13 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Wpisy są w koszu przez 30 dni, potem znikają same. „Usuń zebrane dane z tabletu” też przenosi wszystko do kosza.
 - **Poprzednie wersje**: każda poprawka wpisu zapamiętuje poprzednią wersję. W formularzu wpisu jest **↶ Poprzednie wersje (n)**,
   skąd można przywrócić np. wpis ze złą działką. Historia jest przechowywana 30 dni.
-- **Wskaźnik w górnym pasku** (💾), np.  to ostatnia kopia o 10:42 i 3 zmiany od niej.
+- **Wskaźnik w górnym pasku** (💾), np. `10:42 · +3` to ostatnia kopia o 10:42 i 3 zmiany od niej.
   Kolor zielony oznacza, że wszystko jest w kopii. Pomarańczowy oznacza niezabezpieczone zmiany. Czerwony oznacza, że czas na kopię.
   Dotknięcie wskaźnika otwiera 💾 Projekt.
 - **Przypomnienie „Zrób kopię”**: pojawia się po 20 zmianach, po godzinie od ostatniej kopii albo po 5 wpisach, jeśli kopii jeszcze nie było.
-  Jedno dotknięcie zapisuje  w **Pobranych**. Ten plik zostaje na tablecie nawet po odinstalowaniu aplikacji.
+  Jedno dotknięcie zapisuje `projekt_teren_….zip` w **Pobranych**. Ten plik zostaje na tablecie nawet po odinstalowaniu aplikacji.
   „Później” odkłada przypomnienie o 15 minut.
-- **Kopia mailem** (✉, gdy jest zasięg): plik  ze wszystkimi wpisami i ustawieniami, bez plików zdjęć z aparatu tabletu.
+- **Kopia mailem** (✉, gdy jest zasięg): plik `kopia_teren_….txt` ze wszystkimi wpisami i ustawieniami, bez plików zdjęć z aparatu tabletu.
   Chroni nawet przy zgubieniu tabletu. Wczytujesz ją przez 💾 Projekt → *Wczytaj projekt z pliku*.
 - **Automatyczna kopia**: przed „Usuń zebrane dane” i przed „Zastąp obecne dane” aplikacja sama zapisuje kopię w Pobranych.
 
