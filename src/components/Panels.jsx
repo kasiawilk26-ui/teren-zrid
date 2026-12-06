@@ -5,7 +5,7 @@ import { KIND_STYLE, parseInWorker } from '../lib/drawing.js';
 import { DEFAULT_FILL } from '../map/MapView.js';
 import { searchTexts } from '../lib/geo.js';
 import { buildExportZipBlob, buildMailFiles, exportFileName, fmtDate } from '../lib/exporter.js';
-import { getPhotoBlob, storageEstimate, getSetting, setSetting } from '../lib/store.js';
+import { getPhotoBlob, storageEstimate, getSetting, setSetting, listTrash, KEEP_DAYS } from '../lib/store.js';
 import { recordParcels } from '../lib/recordParcels.js';
 
 // ---------------- Wczytanie rysunku ----------------
@@ -293,12 +293,49 @@ function Thumb({ id }) {
   return url ? <img className="thumb" src={url} alt="" loading="lazy" /> : <div className="thumb" />;
 }
 
-export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
+/** Kosz: usunięte zdjęcia i notatki (przez 30 dni) – przywracanie jednym dotknięciem. */
+function TrashList({ onRestore }) {
+  const [items, setItems] = useState(null);
+  const load = () => listTrash().then(setItems);
+  useEffect(() => {
+    load();
+  }, []);
+  if (!items) return <p className="muted">Wczytuję…</p>;
+  if (!items.length) return <p className="muted">Kosz jest pusty.</p>;
+  return (
+    <>
+      <small className="muted">Usunięte wpisy są tu przez {KEEP_DAYS} dni, potem znikają same.</small>
+      <ul className="records">
+        {items.map((t) => (
+          <li key={t.tid}>
+            <div className="rec-body">
+              <b>{t.type === 'photo' ? '📷 ' + (t.rec.externalName || 'zdjęcie z tabletu') : '📝 notatka'}</b>{' '}
+              <span>{recordParcels(t.rec).join(' + ') || <i className="muted">bez działki</i>}</span>
+              <div className="muted small">usunięto {fmtDate(t.deletedAt)}</div>
+              {t.rec.description && <div className="desc">{t.rec.description}</div>}
+            </div>
+            <button
+              onClick={async () => {
+                await onRestore(t.tid);
+                load();
+              }}
+            >
+              ↶ Przywróć
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function ListPanel({ photos, notes, onShow, onEdit, onRestore, onClose }) {
   const [tab, setTab] = useState('photos');
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(100);
   // Najnowsze na górze; przy tysiącach wpisów pokazujemy po 100 (szybkie otwieranie na tablecie).
   const all = useMemo(() => {
+    if (tab === 'trash') return [];
     const src = (tab === 'photos' ? photos : notes).slice().reverse();
     const s = q.trim().toLowerCase();
     if (!s) return src;
@@ -317,7 +354,14 @@ export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
         <button className={tab === 'notes' ? 'on' : ''} onClick={() => (setTab('notes'), setLimit(100))}>
           Notatki ({notes.length})
         </button>
+        <button className={tab === 'trash' ? 'on' : ''} onClick={() => setTab('trash')}>
+          🗑 Kosz
+        </button>
       </div>
+      {tab === 'trash' ? (
+        <TrashList onRestore={onRestore} />
+      ) : (
+        <>
       <input type="search" value={q} onChange={(e) => (setQ(e.target.value), setLimit(100))} placeholder="szukaj: działka, numer zdjęcia, opis" />
       {!items.length && <p className="muted">Brak wpisów.</p>}
       <ul className="records">
@@ -344,6 +388,8 @@ export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
         <button onClick={() => setLimit((l) => l + 100)}>
           Pokaż więcej ({items.length} z {all.length})
         </button>
+      )}
+        </>
       )}
     </div>
   );
@@ -521,7 +567,7 @@ export function ExportPanel({ photos, notes, crs, drawing, onClear, say, onClose
         className="danger"
         disabled={!(photos.length + notes.length)}
         onClick={() => {
-          if (!confirm(`Usunąć z tabletu wszystkie zdjęcia (${photos.length}) i notatki (${notes.length})? Tego nie można cofnąć.`)) return;
+          if (!confirm(`Usunąć z tabletu wszystkie zdjęcia (${photos.length}) i notatki (${notes.length})? Najpierw zapisze się kopia w Pobranych, a wpisy trafią do kosza na 30 dni.`)) return;
           if (!confirm('Na pewno? Upewnij się, że paczka ZIP jest zapisana w biurze.')) return;
           onClear();
         }}

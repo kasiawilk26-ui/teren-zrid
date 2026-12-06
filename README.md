@@ -42,7 +42,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Można też wpisać numer ręcznie (podpowiedzi typu `3152/2 (2)` z sąsiednich numerów)
   i rodzaj zajęcia, a od tej chwili obszar działa jak działka: ma wypełnienie, można do niego dodawać zdjęcia i notatki,
   a ✎ na karcie zmienia lub usuwa numer. Nadane numery są zapamiętywane i zapisywane w projekcie.
-- **💾 Projekt**: *Zapisz projekt* tworzy w Pobranych plik `projekt_teren_….zip` ze wszystkimi wpisami, zdjęciami z tabletu, numerami obszarów
+- **💾 Projekt**: *Zrób kopię teraz* tworzy w Pobranych plik `projekt_teren_….zip` ze wszystkimi wpisami, zdjęciami z tabletu, numerami obszarów
   i ustawieniami. *Wczytaj projekt* pozwala dołączyć go do obecnych danych albo nimi zastąpić (np. przeniesienie tablet ↔ komputer).
   W 🗂 Warstwy: **💾 Zapisz ustawienia warstw** i **↺ Przywróć zapisane** (widoczność, kolory, podkład).
 - **📧 Wysyłka mailem**: okno „Udostępnij” z dołączonymi `zdjecia_….csv` i `notatki_….csv` (Excel) oraz `teren_…_dxf.txt`
@@ -94,6 +94,24 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
     Polskie znaki są transliterowane, kodowanie latin1. Kod 10 to wschód, kod 20 to północ, jak w rysunku wejściowym.
   - `zdjecia/Z001_<działka>.jpg`: nazwy takie same jak w Excelu.
   - `dane.json`: kopia zapasowa wszystkich wpisów.
+
+## Bezpieczeństwo zapisków (cały dzień w terenie)
+
+- **Trwała pamięć**: aplikacja prosi przeglądarkę o trwałe przechowywanie, więc Chrome sam nie usuwa danych przy braku miejsca.
+  Gdy przeglądarka tego nie potwierdzi, przy wskaźniku kopii widać ⚠. Wtedy rób kopie częściej.
+- **Kosz**: usunięte zdjęcie albo notatka trafia do 📋 Zebrane → **🗑 Kosz** i wraca przyciskiem **↶ Przywróć**.
+  Wpisy są w koszu przez 30 dni, potem znikają same. „Usuń zebrane dane z tabletu” też przenosi wszystko do kosza.
+- **Poprzednie wersje**: każda poprawka wpisu zapamiętuje poprzednią wersję. W formularzu wpisu jest **↶ Poprzednie wersje (n)**,
+  skąd można przywrócić np. wpis ze złą działką. Historia jest przechowywana 30 dni.
+- **Wskaźnik w górnym pasku** (💾), np.  to ostatnia kopia o 10:42 i 3 zmiany od niej.
+  Kolor zielony oznacza, że wszystko jest w kopii. Pomarańczowy oznacza niezabezpieczone zmiany. Czerwony oznacza, że czas na kopię.
+  Dotknięcie wskaźnika otwiera 💾 Projekt.
+- **Przypomnienie „Zrób kopię”**: pojawia się po 20 zmianach, po godzinie od ostatniej kopii albo po 5 wpisach, jeśli kopii jeszcze nie było.
+  Jedno dotknięcie zapisuje  w **Pobranych**. Ten plik zostaje na tablecie nawet po odinstalowaniu aplikacji.
+  „Później” odkłada przypomnienie o 15 minut.
+- **Kopia mailem** (✉, gdy jest zasięg): plik  ze wszystkimi wpisami i ustawieniami, bez plików zdjęć z aparatu tabletu.
+  Chroni nawet przy zgubieniu tabletu. Wczytujesz ją przez 💾 Projekt → *Wczytaj projekt z pliku*.
+- **Automatyczna kopia**: przed „Usuń zebrane dane” i przed „Zastąp obecne dane” aplikacja sama zapisuje kopię w Pobranych.
 
 ## Kopiowanie zdjęć do folderów działek (w biurze)
 

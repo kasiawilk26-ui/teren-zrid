@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput, useSnapCorner } from './common.jsx';
+import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput, useSnapCorner, VersionHistory } from './common.jsx';
 import { watchCompass } from '../lib/sensors.js';
 import { getPhotoBlob, newId, getSetting, setSetting } from '../lib/store.js';
 import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
@@ -8,7 +8,7 @@ import { parcelAt, nearestCorner } from '../lib/parcels.js';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
 import { cleanExtraParcels } from '../lib/recordParcels.js';
 
-export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
+export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onRestoreVersion, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
   const isNew = !rec;
   const [lastNo, setLastNo] = useState('');
   const [source, setSource] = useState(rec && !rec.hasImage ? 'aparat' : preset?.source || 'tablet');
@@ -378,7 +378,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           <button
             className="danger"
             onClick={() => {
-              if (confirm('Usunąć to zdjęcie z tabletu? Tego nie można cofnąć.')) onDelete(rec.id);
+              if (confirm('Usunąć to zdjęcie? Trafi do kosza (Zebrane → Kosz), skąd można je przywrócić przez 30 dni.')) onDelete(rec.id);
             }}
           >
             Usuń
@@ -386,6 +386,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         )}
       </div>
       <small className="muted">Opis działki wpisujesz w notatce: dotknij działki → 📝 Notatka.</small>
+      {!isNew && <VersionHistory id={rec.id} onRestore={onRestoreVersion} />}
 
       <details className="more">
         <summary>⚙ Więcej opcji</summary>

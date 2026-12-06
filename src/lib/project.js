@@ -34,8 +34,21 @@ export function buildProjectZip({ photos, notes, settings, drawingName = '', blo
   return zipSync(files, { level: 6 });
 }
 
-/** Odczyt pliku projektu. Rzuca błąd, gdy to nie jest projekt Teren ZRID. */
+/** Odczyt pliku projektu (ZIP albo kopia mailowa .txt z JSON). Rzuca błąd, gdy to nie jest projekt Teren ZRID. */
 export function parseProjectZip(bytes) {
+  // kopia mailowa: sam projekt.json (zaczyna się od „{”, ewentualnie po BOM / spacjach)
+  let i = 0;
+  while (i < bytes.length && (bytes[i] === 0xef || bytes[i] === 0xbb || bytes[i] === 0xbf || bytes[i] <= 0x20)) i++;
+  if (bytes[i] === 0x7b) {
+    let data;
+    try {
+      data = JSON.parse(strFromU8(bytes.subarray(i)));
+    } catch {
+      throw new Error('Plik kopii jest uszkodzony (niepełny tekst).');
+    }
+    if (data.format !== PROJECT_FORMAT) throw new Error('Nieznany format kopii.');
+    return { ...data, blobs: {} };
+  }
   let files;
   try {
     files = unzipSync(bytes);

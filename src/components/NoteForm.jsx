@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput } from './common.jsx';
+import { PanelHead, LocationField, ParcelField, toLocalInput, fromLocalInput, VersionHistory } from './common.jsx';
 import { parcelLocation } from '../lib/geo.js';
 import { newId } from '../lib/store.js';
 import { QuickPhrases, appendPhrase } from './QuickPhrases.jsx';
@@ -7,7 +7,7 @@ import { DescGenerator } from './DescGenerator.jsx';
 
 export const NOTE_KINDS = ['ogrodzenie', 'drzewa', 'budynek', 'uprawy', 'inne'];
 
-export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
+export function NoteForm({ rec, onSave, onDelete, onRestoreVersion, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset }) {
   const isNew = !rec;
   const [pos, setPos] = useState(() =>
     rec && Number.isFinite(rec.e) && rec.posSource !== 'dzialka' ? { e: rec.e, n: rec.n, src: rec.posSource, acc: rec.accuracy } : null,
@@ -111,13 +111,14 @@ export function NoteForm({ rec, onSave, onDelete, onCancel, drawing, crs, gps, g
           <button
             className="danger"
             onClick={() => {
-              if (confirm('Usunąć tę notatkę z tabletu? Tego nie można cofnąć.')) onDelete(rec.id);
+              if (confirm('Usunąć tę notatkę? Trafi do kosza (Zebrane → Kosz), skąd można ją przywrócić przez 30 dni.')) onDelete(rec.id);
             }}
           >
             Usuń
           </button>
         )}
       </div>
+      {!isNew && <VersionHistory id={rec.id} onRestore={onRestoreVersion} />}
     </div>
   );
 }

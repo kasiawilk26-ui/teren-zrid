@@ -951,3 +951,58 @@ details.more[open] {
   padding: 0 4px;
   font-size: 0.9em;
 }
+
+/* kopia zapasowa: wskaźnik w górnym pasku i przypomnienie */
+.backup-ind {
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.backup-ind.ok {
+  background: #2e7d32;
+  border-color: #2e7d32;
+}
+.backup-ind.warn {
+  background: #b26a00;
+  border-color: #b26a00;
+}
+.backup-ind.danger {
+  background: #c62828;
+  border-color: #c62828;
+  animation: backup-pulse 2s ease-in-out infinite;
+}
+@keyframes backup-pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}
+.backup-bar {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 120px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff4e5;
+  border: 2px solid #c62828;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  font-weight: 600;
+}
+.info.ok {
+  color: #1b5e20;
+}
+.info.warn {
+  color: #8a5300;
+}
+.info.danger {
+  color: #b71c1c;
+}

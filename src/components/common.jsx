@@ -1,4 +1,4 @@
-import { getSetting, setSetting } from '../lib/store.js';
+import { getSetting, setSetting, listHistory } from '../lib/store.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nearestParcels } from '../lib/geo.js';
 import { parcelAt, nearestCorner, parcelInDirection } from '../lib/parcels.js';
@@ -207,4 +207,40 @@ export function useSnapCorner() {
     setSetting('snapCorner', v);
   };
   return [snap, set];
+}
+
+/** Poprzednie wersje wpisu (każda poprawka zapisuje poprzednią) – cofnięcie przypadkowej zmiany. */
+export function VersionHistory({ id, onRestore }) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    listHistory(id).then(setList);
+  }, [id]);
+  if (!list.length || !onRestore) return null;
+  const fmt = (iso) => new Date(iso).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <details className="more">
+      <summary>↶ Poprzednie wersje ({list.length})</summary>
+      <ul className="records">
+        {list.map((h) => {
+          const r = h.rec;
+          return (
+            <li key={h.hid}>
+              <div className="rec-body">
+                <div className="muted small">zmieniono {fmt(h.at)}; było:</div>
+                <b>{r.externalName || r.kind || ''}</b> <span>{[r.parcel, ...(r.parcels2 || [])].filter(Boolean).join(' + ') || 'bez działki'}</span>
+                {Number.isFinite(r.heading) ? <span className="muted"> · {Math.round(r.heading)}°</span> : null}
+                {r.description && <div className="desc">{r.description}</div>}
+              </div>
+              <button
+                type="button"
+                onClick={() => confirm('Przywrócić tę wersję wpisu? Obecna wersja też zostanie zapamiętana.') && onRestore(r)}
+              >
+                ↶ Przywróć
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }

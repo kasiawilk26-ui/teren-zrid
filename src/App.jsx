@@ -12,6 +12,8 @@ import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './c
 import { ProjectPanel } from './components/ProjectPanel.jsx';
 import { AreaNamer } from './components/AreaNamer.jsx';
 import { recordParcels } from './lib/recordParcels.js';
+import { backupToDownloads, backupByMail } from './lib/backup.js';
+import { backupStatus } from './lib/backupStatus.js';
 
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
 
@@ -47,6 +49,44 @@ export default function App() {
     clearTimeout(say.t);
     say.t = setTimeout(() => setToast(''), 3500);
   }, []);
+
+  // ---------- kopia zapasowa: licznik zmian, czas ostatniej kopii, przypomnienie ----------
+  const [backupState, setBackupState] = useState({ changes: 0, last: null });
+  const [persisted, setPersisted] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const [snooze, setSnooze] = useState(null); // {until, changes} – „Później”
+  useEffect(() => {
+    const load = () => store.getBackupState().then(setBackupState);
+    load();
+    window.addEventListener(store.CHANGE_EVENT, load);
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => {
+      window.removeEventListener(store.CHANGE_EVENT, load);
+      clearInterval(t);
+    };
+  }, []);
+  const backup = useMemo(() => ({ ...backupStatus(backupState, now), persisted }), [backupState, now, persisted]);
+  const snoozed = snooze && now < snooze.until && backupState.changes < snooze.changes + 10;
+  const [backingUp, setBackingUp] = useState(false);
+  const doBackup = async () => {
+    setBackingUp(true);
+    try {
+      const name = await backupToDownloads({ photos, notes, drawingName: drawing?.name || '' });
+      say(`Kopia zapisana w Pobranych: ${name}`);
+    } catch (e) {
+      say('Błąd kopii: ' + e.message);
+    } finally {
+      setBackingUp(false);
+    }
+  };
+  const doMailBackup = async () => {
+    try {
+      const msg = await backupByMail({ photos, notes, drawingName: drawing?.name || '' });
+      if (msg) say(msg);
+    } catch (e) {
+      say('Błąd wysyłania kopii: ' + e.message);
+    }
+  };
 
   // ---------- start: mapa + dane z IndexedDB ----------
   useEffect(() => {
@@ -90,7 +130,8 @@ export default function App() {
         setPanel('load');
       }
       setReady(true);
-      store.requestPersistence();
+      store.requestPersistence().then(setPersisted);
+      store.purgeOld().catch(() => {});
     })();
     const on = () => setOnline(true);
     const off = () => setOnline(false);
@@ -421,7 +462,7 @@ export default function App() {
     setPhotos((ps) => ps.filter((p) => p.id !== id));
     setEditing(null);
     mapRef.current.setMark(null);
-    say('Usunięto zdjęcie.');
+    say('Zdjęcie przeniesione do kosza (Zebrane → Kosz).');
   };
   const saveNote = async (rec) => {
     await store.saveNote(rec);
@@ -435,13 +476,39 @@ export default function App() {
     setNotes((ns) => ns.filter((n) => n.id !== id));
     setEditing(null);
     mapRef.current.setMark(null);
-    say('Usunięto notatkę.');
+    say('Notatka przeniesiona do kosza (Zebrane → Kosz).');
   };
   const clearAll = async () => {
+    // zabezpieczenie: najpierw kopia w Pobranych, a wpisy trafiają do kosza (do odzyskania przez 30 dni)
+    try {
+      await backupToDownloads({ photos, notes, drawingName: drawing?.name || '', kind: 'auto' });
+    } catch (e) {
+      if (!confirm('Nie udało się zapisać kopii (' + e.message + '). Usunąć mimo to? Wpisy będą w koszu.')) return;
+    }
     await store.clearCollected();
     setPhotos([]);
     setNotes([]);
-    say('Usunięto wszystkie zdjęcia i notatki z tabletu.');
+    say('Wpisy przeniesione do kosza (Zebrane → Kosz), kopia zapisana w Pobranych.');
+  };
+  // przywrócenie z kosza / poprzedniej wersji wpisu
+  const restoreTrash = async (tid) => {
+    const r = await store.restoreFromTrash(tid);
+    if (!r) return;
+    if (r.type === 'photo') setPhotos((ps) => [...ps.filter((p) => p.id !== r.rec.id), r.rec]);
+    else setNotes((ns) => [...ns.filter((n) => n.id !== r.rec.id), r.rec]);
+    say('Przywrócono wpis z kosza.');
+  };
+  const restoreVersion = async (type, old) => {
+    if (type === 'photo') {
+      const saved = await store.savePhoto(old, null);
+      setPhotos((ps) => [...ps.filter((p) => p.id !== saved.id), saved]);
+    } else {
+      await store.saveNote(old);
+      setNotes((ns) => [...ns.filter((n) => n.id !== old.id), old]);
+    }
+    setEditing(null);
+    mapRef.current.setMark(null);
+    say('Przywrócono poprzednią wersję wpisu.');
   };
 
   const openPanel = (p) => {
@@ -499,6 +566,10 @@ export default function App() {
         <div className="brand">Teren ZRID</div>
         <div className="top-info">{drawing ? drawing.name : 'brak rysunku'}</div>
         <span className="grow" />
+        <button className={`backup-ind ${backup.level}`} onClick={() => !editing && openPanel('project')} title={backup.text}>
+          💾 {backup.short}
+          {!persisted && ' ⚠'}
+        </button>
         <button className="primary" onClick={() => !editing && startNew('photo')}>📷 Zdjęcie</button>
         <button className="primary green" onClick={() => !editing && startNew('note')}>📝 Notatka</button>
       </header>
@@ -569,6 +640,19 @@ export default function App() {
           <div className="update-bar">
             Jest nowa wersja aplikacji.
             <button onClick={() => needRefresh()}>Odśwież</button>
+          </div>
+        )}
+
+        {backup.due && !snoozed && !editing && !picking && (
+          <div className="backup-bar">
+            <span>💾 Czas na kopię zapasową: {backup.changes} {backup.changes === 1 ? 'zmiana' : 'zmian'} od {backup.lastAt ? 'ostatniej kopii' : 'początku'}.</span>
+            <button className="primary" disabled={backingUp} onClick={doBackup}>
+              Zrób kopię
+            </button>
+            {navigator.onLine && <button onClick={doMailBackup}>✉ Mailem</button>}
+            <button className="ghost" onClick={() => setSnooze({ until: Date.now() + 15 * 60000, changes: backupState.changes })}>
+              Później
+            </button>
           </div>
         )}
 
@@ -656,10 +740,10 @@ export default function App() {
 
         <aside className="side" style={{ display: sidebarOpen ? undefined : 'none' }}>
           {editing?.type === 'photo' && (
-            <PhotoForm key={editing.rec?.id || 'new-' + (editing.key || 0)} rec={editing.rec} onSave={savePhoto} onSaveMany={savePhotos} onDelete={removePhoto} {...formProps} />
+            <PhotoForm key={editing.rec?.id || 'new-' + (editing.key || 0)} rec={editing.rec} onSave={savePhoto} onSaveMany={savePhotos} onDelete={removePhoto} onRestoreVersion={(old) => restoreVersion('photo', old)} {...formProps} />
           )}
           {editing?.type === 'note' && (
-            <NoteForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={saveNote} onDelete={removeNote} {...formProps} />
+            <NoteForm key={editing.rec?.id || 'new'} rec={editing.rec} onSave={saveNote} onDelete={removeNote} onRestoreVersion={(old) => restoreVersion('note', old)} {...formProps} />
           )}
           {!editing && panel === 'load' && (
             <LoadPanel drawing={drawing} crs={crs} hasRecords={photos.length + notes.length > 0} onLoaded={onDrawingLoaded} onClose={() => setPanel(null)} />
@@ -692,11 +776,12 @@ export default function App() {
                 setPanel(null);
                 setEditing({ type, rec: photos.find((p) => p.id === r.id) || notes.find((n) => n.id === r.id) });
               }}
+              onRestore={restoreTrash}
               onClose={() => setPanel(null)}
             />
           )}
           {!editing && panel === 'project' && (
-            <ProjectPanel photos={photos} notes={notes} drawing={drawing} say={say} onClose={() => setPanel(null)} />
+            <ProjectPanel photos={photos} notes={notes} drawing={drawing} backup={backup} say={say} onClose={() => setPanel(null)} />
           )}
           {!editing && panel === 'export' && (
             <ExportPanel photos={photos} notes={notes} crs={crs} drawing={drawing} onClear={clearAll} say={say} onClose={() => setPanel(null)} />
