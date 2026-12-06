@@ -22,6 +22,12 @@ body,
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  /* panele przewijają się palcem, ale cała strona się nie powiększa */
+  touch-action: pan-x pan-y;
+}
+/* mapa: przesuwanie i powiększanie obsługuje tylko OpenLayers, przeglądarka nie powiększa strony */
+.ol-viewport {
+  touch-action: none !important;
 }
 button,
 input,
