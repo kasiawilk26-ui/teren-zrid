@@ -145,7 +145,12 @@ $zdj = @()
 function Add-FromJson([string]$json) {
   $d = $json | ConvertFrom-Json
   foreach ($p in $d.photos) {
-    $script:zdj += [pscustomobject]@{ Dzialka = [string]$p.parcel; Aparat = [string]$p.cameraName; Tablet = if ($p.file) { 'zdjecia/' + $p.file } else { '' } }
+    # zdjęcie może pokazywać kilka działek (parcel + parcels2) – trafia do folderu każdej z nich
+    $dz = @([string]$p.parcel) + @($p.parcels2 | ForEach-Object { [string]$_ }) | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() } | Select-Object -Unique
+    if (-not $dz) { $dz = @('') }
+    foreach ($x in $dz) {
+      $script:zdj += [pscustomobject]@{ Dzialka = $x; Aparat = [string]$p.cameraName; Tablet = if ($p.file) { 'zdjecia/' + $p.file } else { '' } }
+    }
   }
 }
 if (Test-Path -LiteralPath $Raport -PathType Container) {

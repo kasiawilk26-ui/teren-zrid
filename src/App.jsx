@@ -12,6 +12,7 @@ import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './c
 import { CameraImportPanel } from './components/CameraImport.jsx';
 import { ProjectPanel } from './components/ProjectPanel.jsx';
 import { AreaNamer } from './components/AreaNamer.jsx';
+import { recordParcels } from './lib/recordParcels.js';
 
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
 
@@ -317,10 +318,11 @@ export default function App() {
     const idx = (list) => {
       const m = new Map();
       for (const r of list) {
-        const k = String(r.parcel || '').trim();
-        if (!k) continue;
-        if (!m.has(k)) m.set(k, []);
-        m.get(k).push(r);
+        // zdjęcie z kilkoma działkami jest w karcie każdej z nich
+        for (const k of recordParcels(r)) {
+          if (!m.has(k)) m.set(k, []);
+          m.get(k).push(r);
+        }
       }
       return m;
     };
@@ -333,7 +335,7 @@ export default function App() {
         .flatMap((v) => String(v || '').split(', '))
         .filter(Boolean),
     );
-    const pick = (list) => [...ids].flatMap((id) => list.get(id) || []);
+    const pick = (list) => [...new Set([...ids].flatMap((id) => list.get(id) || []))];
     return { photos: pick(recordsByParcel.photos), notes: pick(recordsByParcel.notes) };
   }, [selParcel, recordsByParcel]);
   // Strzałki kierunków zdjęć zaznaczonej działki (gdy nie jest otwarty formularz).
@@ -634,6 +636,7 @@ export default function App() {
                     <span className="dot" style={{ background: (photoColor(r.color) || DEFAULT_PHOTO_COLOR).hex }} />
                     <b>{r.label}</b>
                     <span className="no">{r.externalName || r.fileName || 'zdjęcie z tabletu'}</span>
+                    {r.parcels2?.length > 0 && <span className="muted small">dz. {recordParcels(r).join(' + ')}</span>}
                     <span className="muted">{Number.isFinite(r.heading) ? `${Math.round(r.heading)}°` : ''}</span>
                     <span className="desc">{r.description}</span>
                   </li>

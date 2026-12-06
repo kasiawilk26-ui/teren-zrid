@@ -6,6 +6,7 @@ import { DEFAULT_FILL } from '../map/MapView.js';
 import { searchTexts } from '../lib/geo.js';
 import { buildExportZipBlob, buildMailFiles, exportFileName, fmtDate } from '../lib/exporter.js';
 import { getPhotoBlob, storageEstimate, getSetting, setSetting } from '../lib/store.js';
+import { recordParcels } from '../lib/recordParcels.js';
 
 // ---------------- Wczytanie rysunku ----------------
 
@@ -302,7 +303,7 @@ export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
     const s = q.trim().toLowerCase();
     if (!s) return src;
     return src.filter((r) =>
-      [r.label, r.parcel, r.externalName, r.description, r.kind].some((v) => String(v || '').toLowerCase().includes(s)),
+      [r.label, recordParcels(r).join(' '), r.externalName, r.description, r.kind].some((v) => String(v || '').toLowerCase().includes(s)),
     );
   }, [tab, photos, notes, q]);
   const items = all.slice(0, limit);
@@ -324,7 +325,7 @@ export function ListPanel({ photos, notes, onShow, onEdit, onClose }) {
           <li key={r.id}>
             {tab === 'photos' && (r.hasImage ? <Thumb id={r.id} /> : <div className="thumb cam">📷<small>{r.externalName}</small></div>)}
             <div className="rec-body" onClick={() => onEdit(tab === 'photos' ? 'photo' : 'note', r)}>
-              <b>{r.label}</b> {tab === 'notes' && <span className="tag">{r.kind}</span>} <span>{r.parcel || <i className="muted">bez działki</i>}</span>
+              <b>{r.label}</b> {tab === 'notes' && <span className="tag">{r.kind}</span>} <span>{recordParcels(r).join(' + ') || <i className="muted">bez działki</i>}</span>
               <div className="muted small">
                 {fmtDate(r.date)}
                 {Number.isFinite(r.heading) ? ` · ${Math.round(r.heading)}°` : ''}

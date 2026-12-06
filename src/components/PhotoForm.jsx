@@ -6,6 +6,7 @@ import { expandPhotoNumbers, nextPhotoNumber } from '../lib/photoNumbers.js';
 import { parcelLocation } from '../lib/geo.js';
 import { parcelAt, nearestCorner } from '../lib/parcels.js';
 import { PHOTO_COLORS, DEFAULT_PHOTO_COLOR } from '../lib/palette.js';
+import { cleanExtraParcels } from '../lib/recordParcels.js';
 
 export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing, crs, gps, gpsOn, startGps, parcelIds, requestPick, setDraftMark, say, tappedParcel, preset, parcelDescriptions = {}, setDirectionArrow = () => {} }) {
   const isNew = !rec;
@@ -22,6 +23,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   );
   const [heading, setHeading] = useState(rec && Number.isFinite(rec.heading) ? String(Math.round(rec.heading)) : '');
   const [parcel, setParcel] = useState(rec?.parcel || preset?.parcel || '');
+  // pozostałe działki widoczne na tym samym zdjęciu (np. dwie małe działki na jednym ujęciu)
+  const [parcels2, setParcels2] = useState(rec?.parcels2 || []);
   const [description] = useState(rec?.description || ''); // opis działki jest w notatce; tu tylko zachowany stary
   const [date, setDate] = useState(toLocalInput(rec?.date));
   // kolor znacznika na mapie (i w DXF); kolejne ujęcie dziedziczy kolor
@@ -170,6 +173,8 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
     if (!isNew && numbers.list.length > 1) return say('Przy poprawianiu wpisu podaj jeden numer.');
     const h = heading.trim() === '' ? null : ((parseFloat(heading.replace(',', '.')) % 360) + 360) % 360;
     if (heading.trim() !== '' && !Number.isFinite(h)) return say('Kierunek: wpisz liczbę stopni 0–359.');
+    const extra = cleanExtraParcels(parcel, parcels2);
+    if (extra.length && !parcel.trim()) return say('Najpierw wskaż działkę główną zdjęcia.');
     setBusy(true);
     try {
       if (numbers.list.length) {
@@ -183,6 +188,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           id: newId(),
           date: new Date(t0 + i * 1000).toISOString(),
           parcel: parcel.trim(),
+          parcels2: extra,
           e: p.e,
           n: p.n,
           posSource: p.src,
@@ -205,6 +211,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
         id: rec?.id || newId(),
         date: fromLocalInput(date),
         parcel: parcel.trim(),
+        parcels2: extra,
         e: p.e,
         n: p.n,
         posSource: p.src,
@@ -224,6 +231,16 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
       setBusy(false);
     }
   };
+
+  // Druga (kolejna) działka na tym samym zdjęciu – dotknięcie działki na mapie.
+  const pickExtra = () =>
+    requestPick((c) => {
+      const p = parcelAt(drawing?.parcels, c[0], c[1]);
+      if (!p?.id) return say('W tym miejscu nie ma działki z numerem.');
+      if (p.id === parcel.trim()) return say(`Działka ${p.id} jest już główną działką zdjęcia.`);
+      setParcels2((l) => (l.includes(p.id) ? l : [...l, p.id]));
+    }, 'Dotknij drugiej działki widocznej na tym zdjęciu');
+  const extraShown = cleanExtraParcels(parcel, parcels2);
 
   const [snap, setSnap] = useSnapCorner();
   const placeMsg = snap ? 'Dotknij miejsca, z którego robisz zdjęcie (przyciąga do narożnika)' : 'Dotknij miejsca, z którego robisz zdjęcie';
@@ -307,10 +324,26 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           <span>{posLabel}</span>
           <span>
             działka <b>{parcel || '—'}</b>
+            {extraShown.map((x) => (
+              <b key={x}> + {x}</b>
+            ))}
           </span>
           <span>
             kierunek <b>{heading !== '' ? `${heading}°` : '—'}</b>
           </span>
+        </div>
+        <div className="row extra-parcels">
+          <button type="button" disabled={!parcel.trim()} onClick={pickExtra}>
+            ＋ Druga działka na tym zdjęciu
+          </button>
+          {extraShown.map((x) => (
+            <span key={x} className="chip on">
+              {x}{' '}
+              <button type="button" className="icon small" aria-label={`Usuń działkę ${x}`} onClick={() => setParcels2((l) => l.filter((y) => y !== x))}>
+                ✕
+              </button>
+            </span>
+          ))}
         </div>
       </div>
 

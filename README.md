@@ -28,6 +28,10 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   (inne miejsce: *Anuluj* na pasku, potem 📍 *Wskaż na mapie*). Formularz zdjęcia nie ma pola opisu: opis działki wpisujesz
   w **📝 Notatce** działki, a w eksporcie (Excel, DXF) każde zdjęcie dostaje opis z notatki swojej działki.
   GPS, kompas, kolor, data i aparat tabletu są pod **⚙ Więcej opcji**.
+- **Jedno zdjęcie – kilka działek** (np. dwie małe działki na jednym ujęciu): po wskazaniu działki dotknij
+  **＋ Druga działka na tym zdjęciu**, a potem drugiej działki na mapie (✕ przy numerze ją usuwa). Zdjęcie jest wtedy w karcie
+  obu działek, a w Excelu ma osobny wiersz dla każdej z nich: ten sam Lp. i numer, opis z notatki danej działki,
+  w kolumnie *Także działki* jest druga działka. W DXF zostaje jeden punkt z obiema działkami w opisie.
 - **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),
   u góry nazwa rysunku oraz 📷 Zdjęcie i 📝 Notatka. Nic się nie chowa ani nie przewija.
 - **Obszary bez numeru** (np. druga część czasowego zajęcia w działce, gdzie rysunek ma numer tylko w jednym obszarze):
@@ -106,6 +110,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 ## Kopiowanie zdjęć do folderów działek (w biurze)
 
 Skrypt `scripts\kopiuj-zdjecia-do-dzialek.ps1` kopiuje zdjęcia przypisane w raporcie do folderu każdej działki.
+Zdjęcie przypisane do dwóch działek trafia do folderów obu.
 Uruchamia się go dwuklikiem na `scripts\kopiuj-zdjecia-do-dzialek.cmd` i wskazuje pliki w okienkach:
 
 1. **Raport**: ZIP z eksportu, rozpakowany folder eksportu (z `dane.json`) albo `zdjecia_….csv` z maila.

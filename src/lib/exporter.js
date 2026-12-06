@@ -2,6 +2,7 @@
 import { zipSync, strToU8, Zip, ZipPassThrough, ZipDeflate } from 'fflate';
 import { buildXlsx } from './xlsx.js';
 import { photoColor, DEFAULT_PHOTO_COLOR } from './palette.js';
+import { recordParcels } from './recordParcels.js';
 
 const PL = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z', Ą: 'A', Ć: 'C', Ę: 'E', Ł: 'L', Ń: 'N', Ó: 'O', Ś: 'S', Ź: 'Z', Ż: 'Z' };
 
@@ -90,7 +91,7 @@ export function prepareNotes(notes) {
 const POS = { gps: 'GPS', mapa: 'wskazane na mapie', dzialka: 'przy numerze działki', naroznik: 'narożnik działki' };
 
 export function photoRows(photos) {
-  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu', 'Kolor'];
+  const head = ['Lp.', 'Działka', 'X (północ)', 'Y (wschód)', 'Kierunek [°]', 'Opis', 'Data', 'Plik zdjęcia', 'Źródło zdjęcia', 'Położenie', 'Dokładność GPS [m]', 'Plik z aparatu', 'Także działki', 'Kolor'];
   return [
     head,
     ...photos.map((p) => [
@@ -106,6 +107,7 @@ export function photoRows(photos) {
       POS[p.posSource] || '',
       Number.isFinite(p.accuracy) ? Math.round(p.accuracy * 10) / 10 : '',
       p.originalName || (p.hasImage ? '' : p.cameraName),
+      (p.others || []).join(', '),
       p.color || DEFAULT_PHOTO_COLOR.key,
     ]),
   ];
@@ -205,7 +207,7 @@ export function buildDxfR12(photos, notes, { textHeight = 1.0, arrowLength = 6 }
         line(LAYER_PHOTOS, e2, n2, e2 + 1.2 * Math.sin(b), n2 + 1.2 * Math.cos(b));
       }
     }
-    const head = [p.code, p.file || p.cameraName, p.parcel ? 'dz. ' + p.parcel : '', Number.isFinite(p.heading) ? `kier. ${Math.round(p.heading)}` : '']
+    const head = [p.code, p.file || p.cameraName, recordParcels(p).length ? 'dz. ' + recordParcels(p).join(', ') : '', Number.isFinite(p.heading) ? `kier. ${Math.round(p.heading)}` : '']
       .filter(Boolean)
       .join(' ');
     text(LAYER_PHOTOS, p.e + 0.8, p.n + 0.3, head);
@@ -280,7 +282,7 @@ function buildExportFiles({ photos, notes, crs, drawingName, now = new Date() })
   const ph = preparePhotos(withParcelDescriptions(photos, notes));
   const nt = prepareNotes(notes);
   const xlsx = buildXlsx([
-    { name: 'Zdjęcia', rows: photoRows(ph), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22, 12] },
+    { name: 'Zdjęcia', rows: photoRows(photoRowsFor(photos, notes)), widths: [6, 28, 13, 13, 11, 40, 17, 32, 16, 18, 12, 22, 22, 12] },
     { name: 'Notatki', rows: noteRows(nt), widths: [6, 28, 13, 13, 14, 50, 17, 18, 12] },
     {
       name: 'Info',
@@ -344,7 +346,7 @@ export function buildMailFiles({ photos, notes, now = new Date() }) {
   const nt = prepareNotes(notes);
   const stamp = exportFileName(now).replace(/^teren_|\.zip$/g, '');
   return [
-    { name: `zdjecia_${stamp}.csv`, type: 'text/csv', data: toCsv(photoRows(ph)) },
+    { name: `zdjecia_${stamp}.csv`, type: 'text/csv', data: toCsv(photoRows(photoRowsFor(photos, notes))) },
     { name: `notatki_${stamp}.csv`, type: 'text/csv', data: toCsv(noteRows(nt)) },
     { name: `teren_${stamp}_dxf.txt`, type: 'text/plain', data: buildDxfR12(ph, nt) },
   ];
@@ -361,4 +363,23 @@ export function withParcelDescriptions(photos, notes = []) {
     if (k && n.description) byParcel.set(k, n.description);
   }
   return photos.map((p) => (p.description || !byParcel.has(String(p.parcel || '').trim()) ? p : { ...p, description: byParcel.get(String(p.parcel).trim()) }));
+}
+
+/**
+ * Zdjęcie z kilkoma działkami → osobny wiersz dla każdej działki (ten sam Lp. i numer zdjęcia),
+ * żeby w raporcie każda działka miała swoje zdjęcia i swój opis. others – pozostałe działki tego zdjęcia.
+ */
+export function splitByParcel(photos) {
+  const out = [];
+  for (const p of photos) {
+    const all = recordParcels(p);
+    if (all.length < 2) out.push(p);
+    else for (const x of all) out.push({ ...p, parcel: x, others: all.filter((y) => y !== x) });
+  }
+  return out;
+}
+
+/** Wiersze arkusza Zdjęcia: numeracja jak w całym eksporcie, opis z notatki właściwej działki. */
+export function photoRowsFor(photos, notes = []) {
+  return withParcelDescriptions(splitByParcel(preparePhotos(photos)), notes);
 }

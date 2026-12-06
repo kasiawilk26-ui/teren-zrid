@@ -183,3 +183,30 @@ describe('opis zdjęcia z notatki działki', async () => {
     expect(out.map((p) => p.description)).toEqual(['Ogród przydomowy, ogrodzenie z siatki.', 'własny', undefined]);
   });
 });
+
+describe('jedno zdjęcie – dwie działki', async () => {
+  const { photoRowsFor, buildMailFiles } = await import('../src/lib/exporter.js');
+  const { recordParcels, cleanExtraParcels } = await import('../src/lib/recordParcels.js');
+  const ph = [{ id: 'x', date: '2026-12-06T09:00:00Z', parcel: '10/1', parcels2: ['10/2', '10/1', ' '], hasImage: false, externalName: 'DSC_0100', e: 1, n: 2 }];
+  const nt = [
+    { parcel: '10/1', date: '2026-12-06', description: 'Opis 10/1' },
+    { parcel: '10/2', date: '2026-12-06', description: 'Opis 10/2' },
+  ];
+  it('działki wpisu bez pustych i powtórzeń', () => {
+    expect(recordParcels(ph[0])).toEqual(['10/1', '10/2']);
+    expect(cleanExtraParcels('10/1', ['10/1', '10/2', '10/2', ''])).toEqual(['10/2']);
+  });
+  it('Excel: wiersz dla każdej działki, ten sam numer, opis z notatki danej działki', () => {
+    const rows = photoRows(photoRowsFor(ph, nt));
+    expect(rows).toHaveLength(3);
+    expect(rows.slice(1).map((r) => [r[0], r[1], r[5], r[7], r[12]])).toEqual([
+      [1, '10/1', 'Opis 10/1', 'DSC_0100', '10/2'],
+      [1, '10/2', 'Opis 10/2', 'DSC_0100', '10/1'],
+    ]);
+  });
+  it('DXF: jeden punkt z obiema działkami w opisie; CSV z dwoma wierszami', () => {
+    const f = buildMailFiles({ photos: ph, notes: nt });
+    expect(new TextDecoder('latin1').decode(f[2].data)).toContain('dz. 10/1, 10/2');
+    expect(f[0].data.trim().split('\r\n')).toHaveLength(3);
+  });
+});
