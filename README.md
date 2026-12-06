@@ -28,8 +28,10 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   (inne miejsce: *Anuluj* na pasku, potem 📍 *Wskaż na mapie*). Formularz zdjęcia nie ma pola opisu: opis działki wpisujesz
   w **📝 Notatce** działki, a w eksporcie (Excel, DXF) każde zdjęcie dostaje opis z notatki swojej działki.
   GPS, kompas, kolor, data i aparat tabletu są pod **⚙ Więcej opcji**.
-- **Jedno zdjęcie – kilka działek** (np. dwie małe działki na jednym ujęciu): po wskazaniu działki dotknij
-  **＋ Druga działka na tym zdjęciu**, a potem drugiej działki na mapie (✕ przy numerze ją usuwa). Zdjęcie jest wtedy w karcie
+- **Jedno zdjęcie – kilka działek** (np. dwie małe działki na jednym ujęciu): działka wskazana przy kierunku
+  zdjęcia jest główna (pierwsza w raporcie). Potem po prostu dotknij drugiej działki na mapie (albo
+  **＋ Druga działka na tym zdjęciu**) – dochodzi jako kolejna, kierunek się nie zmienia (✕ przy numerze ją usuwa).
+  Inną działkę główną ustawisz przez 📍 *Wskaż na mapie* albo w ⚙ Więcej opcji. Zdjęcie jest wtedy w karcie
   obu działek, a w Excelu ma osobny wiersz dla każdej z nich: ten sam Lp. i numer, opis z notatki danej działki,
   w kolumnie *Także działki* jest druga działka. W DXF zostaje jeden punkt z obiema działkami w opisie.
 - **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),

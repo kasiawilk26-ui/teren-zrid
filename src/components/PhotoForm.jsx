@@ -104,10 +104,26 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => setDirectionArrow(null), []);
 
-  // Dotknięcie działki na mapie przy otwartym formularzu ustawia też kierunek,
-  // jeśli kierunek nie był wpisany ręcznie ani wzięty z kompasu.
+  // Dotknięcie działki na mapie przy otwartym formularzu:
+  //  - gdy działka zdjęcia nie jest jeszcze ustalona – ta działka staje się główną (i ustawia kierunek,
+  //    jeśli nie był wpisany ręcznie ani wzięty z kompasu);
+  //  - gdy jest już ustalona – dotknięta inna działka dochodzi jako kolejna działka na tym zdjęciu
+  //    (główna zostaje pierwsza, kierunek się nie zmienia).
+  const mainSet = useRef(false);
+  mainSet.current = !!parcel.trim();
+  const [tapForField, setTapForField] = useState(null);
   useEffect(() => {
     if (!tappedParcel?.coord) return;
+    const id = tappedParcel.p?.id;
+    // działka podpowiedziana automatycznie (np. z GPS) to tylko zgadywanie – dotknięcie ją zastępuje
+    if (mainSet.current && !autoParcel.current && id) {
+      if (id !== parcel.trim()) {
+        setParcels2((l) => (l.includes(id) ? l : [...l, id]));
+        say(`Dodano działkę ${id} do tego zdjęcia (✕ przy numerze usuwa).`);
+      }
+      return;
+    }
+    setTapForField(tappedParcel);
     if (heading === '' || headingFromTap.current) aimAt(tappedParcel.coord);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tappedParcel]);
@@ -332,6 +348,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
             kierunek <b>{heading !== '' ? `${heading}°` : '—'}</b>
           </span>
         </div>
+        {parcel.trim() && <small className="muted">Inna działka też jest na tym zdjęciu? Dotknij jej na mapie albo:</small>}
         <div className="row extra-parcels">
           <button type="button" disabled={!parcel.trim()} onClick={pickExtra}>
             ＋ Druga działka na tym zdjęciu
@@ -431,7 +448,7 @@ export function PhotoForm({ rec, onSave, onSaveMany, onDelete, onCancel, drawing
           </div>
         </div>
 
-        <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tappedParcel} heading={heading} />
+        <ParcelField value={parcel} setValue={setParcel} drawing={drawing} pos={pos} parcelIds={parcelIds} autoRef={autoParcel} tappedParcel={tapForField} heading={heading} />
 
         <div className="field">
           <label>Kolor znacznika na mapie</label>
