@@ -34,6 +34,8 @@ function hexToRgba(hex, a) {
   return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
 }
 
+// Największa wielkość napisów z DXF (numery działek) na ekranie, w pikselach.
+const MAX_TEXT_PX = 20;
 const H_ALIGN =['left', 'center', 'right'];
 const V_ALIGN = ['alphabetic', 'bottom', 'middle', 'top'];
 
@@ -289,7 +291,8 @@ export class MapView {
     // Wysokość tekstu w DXF = wysokość wielkiej litery w metrach.
     const px = (t.h / res) * 1.35;
     if (px < 6) return null;
-    const size = Math.min(px, 90);
+    // przy dużym powiększeniu numery nie rosną dalej – nie zasłaniają działek
+    const size = Math.min(px, MAX_TEXT_PX);
     return new Style({
       text: new Text({
         text: t.text,
