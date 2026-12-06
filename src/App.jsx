@@ -128,7 +128,8 @@ export default function App() {
 
   // ---------- etykiety Z001 / N001 jak w eksporcie ----------
   const labeled = useMemo(() => {
-    const p = [...photos].sort(byDate).map((r, i) => ({ ...r, label: 'Z' + String(i + 1).padStart(3, '0') }));
+    // etykieta zdjęcia = numer z aparatu (np. DSC_0778); zdjęcia z tabletu bez numeru – kolejny Z001, Z002…
+    const p = [...photos].sort(byDate).map((r, i) => ({ ...r, label: String(r.externalName || '').trim() || 'Z' + String(i + 1).padStart(3, '0') }));
     const n = [...notes].sort(byDate).map((r, i) => ({ ...r, label: 'N' + String(i + 1).padStart(3, '0') }));
     return { photos: p, notes: n };
   }, [photos, notes]);
@@ -635,7 +636,7 @@ export default function App() {
                   <li key={r.id} onClick={() => openRecord('photo', r)}>
                     <span className="dot" style={{ background: (photoColor(r.color) || DEFAULT_PHOTO_COLOR).hex }} />
                     <b>{r.label}</b>
-                    <span className="no">{r.externalName || r.fileName || 'zdjęcie z tabletu'}</span>
+                    {r.label !== String(r.externalName || '').trim() && <span className="no">{r.externalName || r.fileName || 'zdjęcie z tabletu'}</span>}
                     {r.parcels2?.length > 0 && <span className="muted small">dz. {recordParcels(r).join(' + ')}</span>}
                     <span className="muted">{Number.isFinite(r.heading) ? `${Math.round(r.heading)}°` : ''}</span>
                     <span className="desc">{r.description}</span>
