@@ -34,7 +34,7 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
   Inną działkę główną ustawisz przez 📍 *Wskaż na mapie* albo w ⚙ Więcej opcji. Zdjęcie jest wtedy w karcie
   obu działek, a w Excelu ma osobny wiersz dla każdej z nich: ten sam Lp. i numer, opis z notatki danej działki,
   w kolumnie *Także działki* jest druga działka. W DXF zostaje jeden punkt z obiema działkami w opisie.
-- **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),
+- **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Eksport, Projekt),
   u góry nazwa rysunku oraz 📷 Zdjęcie i 📝 Notatka. Nic się nie chowa ani nie przewija.
 - **Obszary bez numeru** (np. druga część czasowego zajęcia w działce, gdzie rysunek ma numer tylko w jednym obszarze):
   po dotknięciu takiego obszaru karta pokazuje „Obszar bez numeru”. Najszybciej: **👆 Wskaż działkę na mapie** i dotknij działki
@@ -85,22 +85,6 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
      Dotykasz następnej działki i zapisujesz.
   - **Jeden opis na działkę:** przy kolejnych zdjęciach tej samej działki opis uzupełnia się sam (ostatni wpisany dla niej).
     Nowa działka zaczyna od pustego opisu.
-- **Numery zdjęć z galerii tabletu**. Do aplikacji trafiają **tylko numery zdjęć** (np. `DSC_0123`), a nie same zdjęcia.
-  Aparat połączony z tabletem przesyła zdjęcia do galerii aplikacją producenta (Camera Connect, SnapBridge itp.).
-  Aplikacja terenowa odczytuje z nich nazwę pliku i godzinę (EXIF), nic nie kopiuje i nie łączy się z aparatem bezpośrednio. Przebieg pracy:
-  1. Na początku sesji wybierz **🔢 Z aparatu**, potem **🕒 Pokaż zegar** i zrób aparatem zdjęcie ekranu tabletu.
-  2. Przy ujęciach wybierz 📷 Zdjęcie, potem **Osobny aparat**. W ten sposób zapisujesz **stanowisko**: punkt, kierunek, działkę, opis i godzinę.
-     Numer zdjęcia jest opcjonalny.
-  3. Wybierz **🔢 Z aparatu**, potem *Odczytaj numery zdjęć z galerii* (można zaznaczyć wiele).
-     Każdy numer jest przypisany do najbliższego w czasie stanowiska. Domyślny limit to 10 minut.
-     Każdy numer możesz też przypisać **od razu do działki** albo zmienić przypisanie ręcznie.
-     Numery już zapisane w aplikacji są oznaczone i nie są przypisywane drugi raz.
-  4. Zdjęcie zegara oznacz przyciskiem 🕒 i potwierdź godzinę widoczną na zdjęciu. Program wtedy sam poprawi przesunięcie zegara aparatu.
-     Przesunięcie możesz też wpisać ręcznie, np. `-1:05`.
-  5. Gdy zdjęcie nie ma godziny w EXIF, program przypisuje je po numerze wpisanym przy stanowisku (np. `42` pasuje do `DSC_0042`)
-     albo po dacie w nazwie pliku. Pozostałe przypisujesz ręcznie.
-  6. Każdy numer to osobny wiersz w Excelu i w DXF, z punktem, kierunkiem, działką i opisem stanowiska.
-     Numer przypisany tylko do działki trafia w miejsce numeru działki na rysunku. Pliki zdjęć zostają w aparacie i w galerii, a do ZIP nie trafiają.
 - **Notatka / oględziny**: rodzaj (ogrodzenie, drzewa, budynek, uprawy, inne), opis, data.
   Przypinasz ją do punktu albo tylko do działki. W drugim przypadku trafia w miejsce numeru działki.
 - **Eksport**: plik `teren_RRRR-MM-DD_GGMM.zip` z zawartością:

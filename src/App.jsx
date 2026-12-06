@@ -9,7 +9,6 @@ import { photoColor, DEFAULT_PHOTO_COLOR } from './lib/palette.js';
 import { PhotoForm } from './components/PhotoForm.jsx';
 import { NoteForm } from './components/NoteForm.jsx';
 import { LoadPanel, LayersPanel, SearchPanel, ListPanel, ExportPanel } from './components/Panels.jsx';
-import { CameraImportPanel } from './components/CameraImport.jsx';
 import { ProjectPanel } from './components/ProjectPanel.jsx';
 import { AreaNamer } from './components/AreaNamer.jsx';
 import { recordParcels } from './lib/recordParcels.js';
@@ -438,13 +437,6 @@ export default function App() {
     mapRef.current.setMark(null);
     say('Usunięto notatkę.');
   };
-  // Z aparatu zapisujemy tylko numery zdjęć (bez plików).
-  const importCameraPhotos = async (records) => {
-    const saved = [];
-    for (const rec of records) saved.push(await store.savePhoto(rec, null));
-    const ids = new Set(saved.map((s) => s.id));
-    setPhotos((ps) => [...ps.filter((p) => !ids.has(p.id)), ...saved]);
-  };
   const clearAll = async () => {
     await store.clearCollected();
     setPhotos([]);
@@ -519,7 +511,6 @@ export default function App() {
             ['layers', '🗂', 'Warstwy'],
             ['search', '🔍', 'Szukaj'],
             ['list', '📋', 'Zebrane'],
-            ['camera', '🔢', 'Z aparatu'],
             ['export', '📦', 'Eksport'],
             ['project', '💾', 'Projekt'],
           ].map(([key, icon, label]) => (
@@ -701,17 +692,6 @@ export default function App() {
                 setPanel(null);
                 setEditing({ type, rec: photos.find((p) => p.id === r.id) || notes.find((n) => n.id === r.id) });
               }}
-              onClose={() => setPanel(null)}
-            />
-          )}
-          {!editing && panel === 'camera' && (
-            <CameraImportPanel
-              photos={photos}
-              labels={Object.fromEntries(labeled.photos.map((p) => [p.id, p.label]))}
-              drawing={drawing}
-              parcelIds={parcelIds}
-              onImported={importCameraPhotos}
-              say={say}
               onClose={() => setPanel(null)}
             />
           )}
