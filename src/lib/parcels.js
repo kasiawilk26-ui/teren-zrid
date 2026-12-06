@@ -406,3 +406,16 @@ export function applyAreaNames(parcels, names = {}) {
     return n?.id ? { ...p, id: n.id, nr: n.id, occ: n.occ || null, custom: true } : p;
   });
 }
+
+/**
+ * Numer dla kolejnego obszaru tej samej działki: „2435/1” → „2435/1 (2)”, a gdy (2) jest już zajęte – „(3)” itd.
+ * Wskazanie obszaru „2435/1 (2)” też daje następny wolny numer tej działki.
+ */
+export function nextAreaName(id, parcels) {
+  const base = String(id || '').trim().replace(/\s*\(\d+\)$/, '');
+  if (!base) return '';
+  const used = new Set((parcels || []).map((p) => String(p.id || '').trim()));
+  let k = 2;
+  while (used.has(`${base} (${k})`)) k++;
+  return `${base} (${k})`;
+}

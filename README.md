@@ -37,7 +37,9 @@ Działa offline, a wszystko zostaje na tablecie (IndexedDB). Dane osobowe właś
 - **Paski narzędzi zawsze widoczne**: po lewej kolumna z narzędziami (Rysunek, Warstwy, Szukaj, Zebrane, Z aparatu, Eksport, Projekt),
   u góry nazwa rysunku oraz 📷 Zdjęcie i 📝 Notatka. Nic się nie chowa ani nie przewija.
 - **Obszary bez numeru** (np. druga część czasowego zajęcia w działce, gdzie rysunek ma numer tylko w jednym obszarze):
-  po dotknięciu takiego obszaru karta pokazuje „Obszar bez numeru”. Wpisujesz numer (podpowiedzi typu `3152/2 (2)` z sąsiednich numerów)
+  po dotknięciu takiego obszaru karta pokazuje „Obszar bez numeru”. Najszybciej: **👆 Wskaż działkę na mapie** i dotknij działki
+  z numerem, której częścią jest ten obszar – dostanie jej numer z dopiskiem `(2)`, a gdy `(2)` jest już zajęte – `(3)` itd.
+  Można też wpisać numer ręcznie (podpowiedzi typu `3152/2 (2)` z sąsiednich numerów)
   i rodzaj zajęcia, a od tej chwili obszar działa jak działka: ma wypełnienie, można do niego dodawać zdjęcia i notatki,
   a ✎ na karcie zmienia lub usuwa numer. Nadane numery są zapamiętywane i zapisywane w projekcie.
 - **💾 Projekt**: *Zapisz projekt* tworzy w Pobranych plik `projekt_teren_….zip` ze wszystkimi wpisami, zdjęciami z tabletu, numerami obszarów

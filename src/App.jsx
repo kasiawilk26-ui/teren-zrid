@@ -283,6 +283,7 @@ export default function App() {
   // ---------- działki (poligony) ----------
   const [selParcel, setSelParcel] = useState(null);
   const [naming, setNaming] = useState(false); // edycja numeru obszaru na karcie
+  const [areaDraft, setAreaDraft] = useState(null); // numer obszaru wskazany na mapie {key, id, occ}
   const [tappedParcel, setTappedParcel] = useState(null); // {p, t} – do formularza
   useEffect(() => {
     if (!mapRef.current) return;
@@ -623,7 +624,12 @@ export default function App() {
                 parcel={selParcel}
                 drawing={drawingEff}
                 parcelIds={parcelIds}
+                requestPick={requestPick}
+                say={say}
+                draft={areaDraft?.key === selParcel.key ? areaDraft : null}
+                onDraft={(id, occ) => setAreaDraft({ key: selParcel.key, id, occ })}
                 onSave={(id, occ) => {
+                  setAreaDraft(null);
                   nameArea(selParcel, id, occ);
                   setNaming(false);
                 }}

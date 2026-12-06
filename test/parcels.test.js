@@ -109,3 +109,15 @@ describe('obszary bez numeru', async () => {
     expect(out[0]).toBe(ps[0]);
   });
 });
+
+describe('numer kolejnego obszaru działki', async () => {
+  const { nextAreaName } = await import('../src/lib/parcels.js');
+  it('(2), a gdy zajęte – (3); wskazanie obszaru (2) też daje następny wolny', () => {
+    const ps = [{ id: '2435/1' }, { id: null }];
+    expect(nextAreaName('2435/1', ps)).toBe('2435/1 (2)');
+    ps.push({ id: '2435/1 (2)' });
+    expect(nextAreaName('2435/1', ps)).toBe('2435/1 (3)');
+    expect(nextAreaName('2435/1 (2)', ps)).toBe('2435/1 (3)');
+    expect(nextAreaName('', ps)).toBe('');
+  });
+});

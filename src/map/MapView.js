@@ -41,6 +41,7 @@ const V_ALIGN = ['alphabetic', 'bottom', 'middle', 'top'];
 
 export class MapView {
   constructor(target) {
+    if (import.meta.env?.DEV) globalThis.__mapView = this; // tylko do testów na komputerze (npm run dev)
     this.crs = 'EPSG:2178';
     this.drawingLayers = new globalThis.Map(); // nazwa warstwy DXF → [warstwa linii, warstwa napisów]
     this.onPick = null;
